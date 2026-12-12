@@ -1,6 +1,7 @@
-import { MAX_PLAYERS, type Room } from "@xmas/shared";
+import { type Guess, MAX_PLAYERS, type Room } from "@xmas/shared";
 import { useState } from "react";
 import { Avatar } from "../components/Avatar";
+import { CanvasGrid, Leaderboard, useSnapshots } from "../components/CanvasGrid";
 import { useGameSocket } from "../ws";
 
 /** localStorage key holding the host session (`{ code, token }`) for later reconnect. */
@@ -9,14 +10,19 @@ export const SCREEN_SESSION_KEY = "xmas.screen";
 /**
  * Screen view (projector, host). Creates a room on connect, shows the code huge and the live lobby.
  * Large type throughout so it reads from the back of the room.
+ * Once a round runs (or the first snapshot arrives) it switches to the canvas grid + live leaderboard.
  */
 export function Screen() {
 	const [code, setCode] = useState<string | null>(null);
 	const [room, setRoom] = useState<Room | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	/** Newest guess per playerId from `guess` events. */
+	const [guesses, setGuesses] = useState<Record<string, Guess>>({});
+	const { snapshots, onBinary } = useSnapshots();
 
 	const { status } = useGameSocket({
 		onOpen: (send) => send({ type: "create_room" }),
+		onBinary,
 		onMessage: (msg) => {
 			if (msg.type === "room_created") {
 				setCode(msg.code);
@@ -24,6 +30,8 @@ export function Screen() {
 			} else if (msg.type === "room_state") {
 				setRoom(msg.room);
 				setCode(msg.room.code);
+			} else if (msg.type === "guess") {
+				setGuesses((g) => ({ ...g, [msg.playerId]: msg.guess }));
 			} else if (msg.type === "error") {
 				setError(msg.message);
 			}
@@ -32,6 +40,37 @@ export function Screen() {
 
 	const players = room?.players ?? [];
 	const joinUrl = `${location.host}/join`;
+	const drawing = room?.phase === "round" || Object.keys(snapshots).length > 0;
+
+	if (drawing) {
+		return (
+			<main className="min-h-dvh bg-green-950 text-white p-[2vw] flex flex-col gap-[1.5vw]">
+				<header className="flex items-center justify-between gap-[2vw]">
+					<h1 className="text-[2.4vw] font-black">🎄 Christmas Pictionary vs Jev</h1>
+					<div className="flex items-center gap-[1.5vw]">
+						{status !== "open" && (
+							<span className="text-[1.4vw] font-bold bg-red-700 rounded-full px-[1.2vw] py-[0.4vw]">
+								{status === "connecting" ? "Connecting…" : "Disconnected"}
+							</span>
+						)}
+						<span className="text-[1.6vw] opacity-80">
+							{joinUrl} · <span className="font-mono font-black text-yellow-300">{code}</span>
+						</span>
+					</div>
+				</header>
+				{error && <p className="text-[1.6vw] font-bold bg-red-700 rounded-2xl px-[2vw] py-[0.8vw]">{error}</p>}
+				<section className="flex gap-[1.5vw] flex-1 items-start">
+					<div className="flex-1">
+						<CanvasGrid players={players} snapshots={snapshots} guesses={guesses} />
+					</div>
+					<aside className="w-[22vw] bg-white/10 rounded-[1.5vw] p-[1.2vw] flex flex-col gap-[1vw]">
+						<h2 className="text-[1.8vw] font-bold">Leaderboard</h2>
+						<Leaderboard players={players} guesses={guesses} hasRound={room?.round != null} />
+					</aside>
+				</section>
+			</main>
+		);
+	}
 
 	return (
 		<main className="min-h-dvh bg-green-950 text-white p-[3vw] flex flex-col gap-[3vw]">

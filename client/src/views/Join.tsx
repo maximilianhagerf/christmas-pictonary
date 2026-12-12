@@ -2,6 +2,7 @@ import {
 	AVATAR_IDS,
 	type AvatarId,
 	type ErrorCode,
+	type Guess,
 	NAME_MAX,
 	PlayerNameSchema,
 	ROOM_CODE_LENGTH,
@@ -10,6 +11,8 @@ import {
 } from "@xmas/shared";
 import { type FormEvent, useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
+import { DrawingCanvas } from "../components/DrawingCanvas";
+import { GuessLabel } from "../components/GuessLabel";
 import { navigate } from "../router";
 import { useGameSocket } from "../ws";
 
@@ -43,6 +46,7 @@ function nameError(name: string): string | null {
  * Player join flow: room code → name → joined (waiting in lobby).
  * `initialCode` comes from `/join/<CODE>` and is looked up as soon as the socket opens.
  * Avatar picker comes later: the first free avatar is used for now.
+ * Once joined: drawing canvas (snapshot on every lift) + Jev's current top guess.
  */
 export function Join({ initialCode }: { initialCode: string }) {
 	const [step, setStep] = useState<Step>("code");
@@ -53,10 +57,14 @@ export function Join({ initialCode }: { initialCode: string }) {
 	const [taken, setTaken] = useState<readonly AvatarId[]>([]);
 	const [room, setRoom] = useState<Room | null>(null);
 	const [playerId, setPlayerId] = useState<string | null>(null);
+	/** Newest Jev guess for me from `guess` events (falls back to `room_state` lastGuess). */
+	const [myGuess, setMyGuess] = useState<Guess | null>(null);
+	const playerIdRef = useRef(playerId);
+	playerIdRef.current = playerId;
 	const codeRef = useRef(code);
 	codeRef.current = code;
 
-	const { send, status } = useGameSocket({
+	const { send, sendBinary, status } = useGameSocket({
 		onOpen: (s) => {
 			if (step === "code" && RoomCodeSchema.allows(codeRef.current)) {
 				setBusy(true);
@@ -85,6 +93,9 @@ export function Join({ initialCode }: { initialCode: string }) {
 					break;
 				case "room_state":
 					setRoom(msg.room);
+					break;
+				case "guess":
+					if (msg.playerId === playerIdRef.current) setMyGuess(msg.guess);
 					break;
 				case "error":
 					setError(errorText(msg.code, codeRef.current));
@@ -124,6 +135,36 @@ export function Join({ initialCode }: { initialCode: string }) {
 
 	const me = room?.players.find((p) => p.id === playerId);
 	const offline = status !== "open";
+	const lastGuess = me?.lastGuess ?? null;
+	const guess = myGuess && (!lastGuess || myGuess.at >= lastGuess.at) ? myGuess : lastGuess;
+
+	if (step === "joined") {
+		return (
+			<main className="h-dvh overflow-hidden overscroll-none bg-green-900 text-white p-3 flex flex-col items-center gap-3 select-none">
+				<header className="w-full max-w-[min(100%,70dvh)] flex items-center gap-3">
+					{me && <Avatar id={me.avatarId} size={44} />}
+					<p className="text-xl font-black truncate flex-1">{me?.name ?? name.trim()}</p>
+					<span className="font-mono text-sm opacity-70">{code}</span>
+				</header>
+				{offline && (
+					<p className="text-center text-sm bg-yellow-600 rounded-lg px-3 py-1">
+						{status === "connecting" ? "Connecting…" : "Disconnected. Reload to retry."}
+					</p>
+				)}
+				<div className="w-full max-w-[min(100%,70dvh)]">
+					<DrawingCanvas onSnapshot={sendBinary} disabled={offline} />
+				</div>
+				<p className="text-2xl text-center bg-white/10 rounded-xl px-4 py-2 w-full max-w-[min(100%,70dvh)]">
+					<GuessLabel guess={guess} />
+				</p>
+				{error && (
+					<p role="alert" className="text-center font-semibold bg-red-700 rounded-xl px-4 py-2">
+						{error}
+					</p>
+				)}
+			</main>
+		);
+	}
 
 	return (
 		<main className="min-h-dvh bg-green-900 text-white p-6 flex flex-col items-center justify-center">
@@ -213,18 +254,6 @@ export function Join({ initialCode }: { initialCode: string }) {
 							Different room
 						</button>
 					</form>
-				)}
-
-				{step === "joined" && (
-					<div className="flex flex-col items-center gap-4 text-center">
-						{me && <Avatar id={me.avatarId} size={112} />}
-						<p className="text-3xl font-black">{me?.name ?? name.trim()}</p>
-						<p className="text-lg">
-							You're in room <span className="font-mono font-bold">{code}</span>!
-						</p>
-						<p className="opacity-70 animate-pulse">Look at the big screen. Waiting for the host to start…</p>
-						{room && <p className="text-sm opacity-60">{room.players.length} player(s) in the lobby</p>}
-					</div>
 				)}
 
 				{error && (

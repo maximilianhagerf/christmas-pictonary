@@ -26,9 +26,13 @@ export interface SocketHandlers {
 
 /**
  * React hook owning one websocket for the lifetime of the component.
- * Returns `send` (no-op while not open) and the connection `status`.
+ * Returns `send` (JSON), `sendBinary` (snapshot frames), both no-op while not open, and the connection `status`.
  */
-export function useGameSocket(handlers: SocketHandlers): { send: (msg: ClientMessage) => void; status: SocketStatus } {
+export function useGameSocket(handlers: SocketHandlers): {
+	send: (msg: ClientMessage) => void;
+	sendBinary: (data: Blob | BufferSource) => void;
+	status: SocketStatus;
+} {
 	const [status, setStatus] = useState<SocketStatus>("connecting");
 	const wsRef = useRef<WebSocket | null>(null);
 	const handlersRef = useRef(handlers);
@@ -37,6 +41,12 @@ export function useGameSocket(handlers: SocketHandlers): { send: (msg: ClientMes
 	const send = useCallback((msg: ClientMessage) => {
 		const ws = wsRef.current;
 		if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+	}, []);
+
+	/** Send a binary frame (Player snapshot JPEG). No-op while not open. */
+	const sendBinary = useCallback((data: Blob | BufferSource) => {
+		const ws = wsRef.current;
+		if (ws && ws.readyState === WebSocket.OPEN) ws.send(data);
 	}, []);
 
 	useEffect(() => {
@@ -68,5 +78,5 @@ export function useGameSocket(handlers: SocketHandlers): { send: (msg: ClientMes
 		};
 	}, []);
 
-	return { send, status };
+	return { send, sendBinary, status };
 }
