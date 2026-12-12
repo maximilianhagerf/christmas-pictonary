@@ -2,6 +2,7 @@ import { type Guess, MAX_PLAYERS, type Room } from "@xmas/shared";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { CanvasGrid, Leaderboard, useSnapshots } from "../components/CanvasGrid";
+import { JoinQr } from "../components/JoinQr";
 import {
 	CheaterOverlay,
 	Countdown,
@@ -42,9 +43,9 @@ function StatusPill({ status }: { status: SocketStatus }) {
 }
 
 /**
- * Screen view (projector, host). Creates a room on connect, shows the code huge and the live lobby.
+ * Screen view (projector, host). Creates a room on connect, shows a join QR + the code huge and the live lobby.
  * Large type throughout so it reads from the back of the room. Phases:
- * - lobby: code + players + **Start round**.
+ * - lobby: QR (`/join/<CODE>`) + code + players + **Start round**.
  * - round: Word big, countdown, canvas grid, live leaderboard (correct-Word probability), outage banner,
  *   🚫 CHEATER flashes; when the round ends: winner celebration or "Jev wins 🎄".
  * - results: podium for the round + **Next round**.
@@ -141,7 +142,7 @@ export function Screen() {
 		return (
 			<main className="min-h-dvh bg-green-950 text-white p-[2vw] flex flex-col items-center gap-[2vw]">
 				<header className="w-full flex items-center justify-between">
-					<h1 className="text-[2.4vw] font-black">🎄 Christmas Pictionary vs Jev</h1>
+					<h1 className="text-[2.4vw] font-black">🎄 Christmas Pictionary</h1>
 					<StatusPill status={status} />
 				</header>
 				{errorBar}
@@ -172,7 +173,7 @@ export function Screen() {
 	return (
 		<main className="min-h-dvh bg-green-950 text-white p-[3vw] flex flex-col gap-[3vw]">
 			<header className="flex items-center justify-between">
-				<h1 className="text-[3vw] font-black">🎄 Christmas Pictionary vs Jev</h1>
+				<h1 className="text-[3vw] font-black">🎄 Christmas Pictionary</h1>
 				<div className="flex items-center gap-[2vw]">
 					<StatusPill status={status} />
 					<HostButton onClick={startRound} disabled={!canStart}>
@@ -185,10 +186,13 @@ export function Screen() {
 
 			<section className="flex flex-col lg:flex-row gap-[3vw] flex-1">
 				<div className="flex flex-col items-center justify-center bg-white/10 rounded-[2vw] p-[3vw] lg:w-[45%]">
-					<p className="text-[2.2vw] font-semibold opacity-80">Join at</p>
-					<p className="text-[2.6vw] font-bold text-yellow-300 break-all text-center">{joinUrl}</p>
-					<p className="text-[2.2vw] font-semibold opacity-80 mt-[2vw]">Room code</p>
-					<p className="font-mono font-black tracking-[0.15em] text-[12vw] leading-none text-white drop-shadow-xl">
+					<p className="text-[2.2vw] font-semibold opacity-80">Scan to join</p>
+					{code && <JoinQr url={`${location.origin}/join/${code}`} className="w-[15vw] h-[15vw] my-[1vw]" />}
+					<p className="text-[1.8vw] font-semibold opacity-80">
+						or go to <span className="font-bold text-yellow-300 break-all">{joinUrl}</span>
+					</p>
+					<p className="text-[2.2vw] font-semibold opacity-80 mt-[1.5vw]">Room code</p>
+					<p className="font-mono font-black tracking-[0.15em] text-[8vw] leading-none text-white drop-shadow-xl">
 						{code ?? "····"}
 					</p>
 				</div>

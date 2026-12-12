@@ -7,10 +7,7 @@ function Landing() {
 	return (
 		<main className="min-h-dvh grid place-items-center bg-green-900 text-white text-center p-8">
 			<div className="flex flex-col items-center gap-10 w-full max-w-md">
-				<h1 className="text-5xl font-black leading-tight">
-					🎄 Christmas Pictionary
-					<span className="block text-3xl text-yellow-300 mt-2">vs Jev</span>
-				</h1>
+				<h1 className="text-5xl font-black leading-tight">🎄 Christmas Pictionary</h1>
 				<div className="flex flex-col gap-4 w-full">
 					<button
 						type="button"
