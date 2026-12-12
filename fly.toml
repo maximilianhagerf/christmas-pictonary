@@ -1,13 +1,14 @@
 # Fly.io: exactly 1 machine (room state is in memory), never auto-stopped.
-# Deploy: fly launch --no-deploy --copy-config (first time), fly secrets set TYPESAFE_API_KEY=..., fly deploy
+# Deploy: fly apps create (first time), fly secrets set OPENROUTER_API_KEY=... (or TYPESAFE_API_KEY=...), fly deploy --ha=false
 app = "christmas-pictionary-jev"
-primary_region = "arn"
+primary_region = "fra"
 
 [build]
 
 [env]
   PORT = "8080"
   JEV_MODEL = "jev-latest"
+  OPENROUTER_MODEL = "google/gemini-3.1-flash-lite"
 
 [http_service]
   internal_port = 8080

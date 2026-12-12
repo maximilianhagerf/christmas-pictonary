@@ -15,19 +15,21 @@ See `CLAUDE.md` for layout and conventions.
 
 ## Deploy (Fly.io)
 
-Public URL: **https://christmas-pictionary-jev.fly.dev** (app `christmas-pictionary-jev`; not deployed yet, see below).
+Public URL: **https://christmas-pictionary-jev.fly.dev** (app `christmas-pictionary-jev`, region `fra`).
 
 Exactly 1 machine (room state lives in memory), `auto_stop_machines = false`. The API key is a Fly secret and never reaches the browser.
 
 ```sh
-fly launch --no-deploy --copy-config        # first time only, keeps fly.toml
-fly secrets set TYPESAFE_API_KEY=...         # server-only Jev key
-fly deploy
+fly apps create christmas-pictionary-jev     # first time only, keeps fly.toml
+fly secrets set OPENROUTER_API_KEY=...       # judge via OpenRouter (or TYPESAFE_API_KEY=... for real Jev)
+fly deploy --ha=false
 fly scale count 1                            # never more than one machine
 fly logs                                     # every Jev call is logged: {"jev":{room,playerId,status,latencyMs,tokens}}
 ```
 
 Mock mode on Fly (Jev down, disclose it): `fly secrets set JEV_MOCK=1`.
+
+Judge selection: `JEV_MOCK=1` → mock; `OPENROUTER_API_KEY` set → OpenRouter vision model (`OPENROUTER_MODEL`, default `google/gemini-3.1-flash-lite`, structured outputs, real cost from OpenRouter's `usage.cost`); else TypeSafe Jev (`TYPESAFE_API_KEY`).
 
 Check the image locally: `docker build -t xmas . && docker run --rm -e JEV_MOCK=1 -p 8080:8080 xmas`.
 

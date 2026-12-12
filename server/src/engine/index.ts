@@ -335,7 +335,7 @@ function guessResult(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_result" }
 	entry.latencies.push(j.latencyMs);
 	room.stats.calls++;
 	room.stats.totalTokens += j.tokens;
-	room.stats.estimatedCostUsd = room.stats.totalTokens * JEV_USD_PER_TOKEN;
+	room.stats.estimatedCostUsd += j.costUsd ?? j.tokens * JEV_USD_PER_TOKEN;
 	room.stats.medianLatencyMs = median(entry.latencies);
 	room.outage = false;
 	if (cheater) {

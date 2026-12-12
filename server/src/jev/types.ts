@@ -12,6 +12,8 @@ export interface JevJudgement {
 	latencyMs: number;
 	/** Input tokens billed. */
 	tokens: number;
+	/** Actual USD cost of the call when the provider reports it (OpenRouter); else estimated from tokens. */
+	costUsd?: number;
 }
 
 /** Judges a 512×512 JPEG drawing. Rejects on HTTP error / timeout / abort. */
