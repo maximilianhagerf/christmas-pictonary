@@ -130,7 +130,10 @@ describe("join", () => {
 		const h = harness();
 		const code = h.createRoom();
 		h.join(code, "c1", "Max", "a1");
-		expect(errorCode(h.join(code, "c2", "Ana", "a1"))).toBe("avatar_taken");
+		const msgs = h.join(code, "c2", "Ana", "a1");
+		expect(errorCode(msgs)).toBe("avatar_taken");
+		// Fresh room_info follows so the client can retry with a free avatar.
+		expect(msgs[1]).toMatchObject({ type: "room_info", takenAvatarIds: ["a1"], full: false });
 		expect(h.state.rooms[code]?.room.players).toHaveLength(1);
 	});
 

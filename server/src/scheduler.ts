@@ -8,6 +8,8 @@
  * - On HTTP 429/529 the whole room backs off for {@link BACKOFF_MS}.
  * - Consecutive failures are counted per room and reported via `onFailure`; a success resets the count.
  * - Every call is logged (room, player, status, latency, tokens).
+ * - Each snapshot may carry a tag (the round number) that is handed back with its result, so the engine can
+ *   ignore answers for a round that already ended.
  */
 import { type JevClient, JevError, type JevJudgement } from "./jev";
 
@@ -34,8 +36,8 @@ export interface JevCallLog {
 
 export interface SchedulerOptions {
 	jev: JevClient;
-	/** A call succeeded. */
-	onResult(room: string, playerId: string, judgement: JevJudgement): void;
+	/** A call succeeded. `tag`: the value passed to `submit` with this snapshot. */
+	onResult(room: string, playerId: string, judgement: JevJudgement, tag?: number): void;
 	/** A call failed or timed out. `consecutiveFailures` counts room-wide failures in a row. */
 	onFailure(room: string, playerId: string, consecutiveFailures: number): void;
 	timers?: Timers;
@@ -44,7 +46,8 @@ export interface SchedulerOptions {
 	backoffMs?: number;
 }
 
-type PlayerSlot = { inFlight: boolean; pending: Uint8Array | null };
+type Snapshot = { jpeg: Uint8Array; tag?: number };
+type PlayerSlot = { inFlight: boolean; pending: Snapshot | null };
 type RoomSlot = { failures: number; backoffUntil: number; backoffTimer: unknown; players: Map<string, PlayerSlot> };
 
 const realTimers: Timers = {
@@ -68,15 +71,18 @@ export class GuessScheduler {
 		this.log = opts.log ?? ((e) => console.log(JSON.stringify({ jev: e })));
 	}
 
-	/** Queue a snapshot for a Player. Starts a call now if the Player is idle and the room is not backing off. */
-	submit(room: string, playerId: string, jpeg: Uint8Array): void {
+	/**
+	 * Queue a snapshot for a Player. Starts a call now if the Player is idle and the room is not backing off.
+	 * `tag` (e.g. round number) is passed back to `onResult`.
+	 */
+	submit(room: string, playerId: string, jpeg: Uint8Array, tag?: number): void {
 		const r = this.room(room);
 		let p = r.players.get(playerId);
 		if (!p) {
 			p = { inFlight: false, pending: null };
 			r.players.set(playerId, p);
 		}
-		p.pending = jpeg;
+		p.pending = { jpeg, tag };
 		this.drain(room, playerId);
 	}
 
@@ -112,13 +118,13 @@ export class GuessScheduler {
 		const p = r?.players.get(playerId);
 		if (!r || !p || p.inFlight || !p.pending) return;
 		if (this.timers.now() < r.backoffUntil) return; // backoff timer drains later
-		const jpeg = p.pending;
+		const snap = p.pending;
 		p.pending = null;
 		p.inFlight = true;
-		this.call(room, playerId, r, p, jpeg);
+		this.call(room, playerId, r, p, snap);
 	}
 
-	private call(room: string, playerId: string, r: RoomSlot, p: PlayerSlot, jpeg: Uint8Array) {
+	private call(room: string, playerId: string, r: RoomSlot, p: PlayerSlot, { jpeg, tag }: Snapshot) {
 		const started = this.timers.now();
 		const ctrl = new AbortController();
 		let settled = false;
@@ -137,7 +143,7 @@ export class GuessScheduler {
 			if (this.rooms.get(room) !== r) return; // room removed meanwhile
 			if (judgement) {
 				r.failures = 0;
-				this.opts.onResult(room, playerId, judgement);
+				this.opts.onResult(room, playerId, judgement, tag);
 			} else {
 				r.failures++;
 				if (httpStatus === 429 || httpStatus === 529) this.backoff(room, r);

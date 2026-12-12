@@ -18,13 +18,13 @@ Hackathon multiplayer drawing game. Players draw a Christmas Word on phones; Jev
 - `bun run check` — biome lint + `tsc` typecheck + `bun test`. Must pass before commit.
 - `bun run lint:fix` — biome autofix/format.
 
-Env (`.env`, git-ignored; see `.env.example`): `TYPESAFE_API_KEY`, `JEV_MOCK=1` (mock Jev, no network), `JEV_MODEL`.
+Env (`.env`, git-ignored; see `.env.example`): `JEV_MOCK=1` (mock Jev, no network), `OPENROUTER_API_KEY` + `OPENROUTER_MODEL` (OpenRouter judge, preferred when set), else `TYPESAFE_API_KEY` + `JEV_MODEL`.
 
 ## Contract rules
 
 - JSON control messages = text frames, validated with `parseClientMessage` / `parseServerMessage` on both sides.
 - Snapshots = binary frames. Player → server: raw 512×512 JPEG. Server → Screen: `[1 byte len][playerId utf8][jpeg]` via `encodeSnapshotFrame` / `decodeSnapshotFrame`.
-- Server broadcasts full `room_state` on every change; `guess` and `cheater` are event messages for flashes/labels.
+- Server broadcasts full `room_state` on every change; clients read guesses from `player.lastGuess`. `cheater` is an event for the flash (`guess` event still sent, clients ignore it).
 - Jev called only from the server. API key never reaches the browser.
 - Contract changes go through the server lane. Client lane needing a change: smallest possible edit, call it out in the commit message.
 

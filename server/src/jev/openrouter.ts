@@ -1,28 +1,21 @@
 import { FESTIVE_MAX, WORD_IDS, WORDS, type WordId } from "@xmas/shared";
-import { type JevClient, JevError, type JevJudgement } from "./types";
+import { clampFestive, type HttpJudgeOptions, malformed, postJudge, TEXT_INSTRUCTIONS } from "./http";
+import type { JevClient, JevJudgement } from "./types";
 
 /** OpenRouter chat completions endpoint (OpenAI-compatible). */
 export const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 /** Default vision model when `OPENROUTER_MODEL` is unset: fast, cheap, supports structured outputs. */
 export const DEFAULT_OPENROUTER_MODEL = "google/gemini-3.1-flash-lite";
 
-export interface OpenRouterJevOptions {
-	apiKey: string;
-	/** OpenRouter model id. Default {@link DEFAULT_OPENROUTER_MODEL}. */
-	model?: string;
-	/** Image MIME type of the bytes passed to `judge`. Default `image/jpeg`. */
-	contentType?: "image/jpeg" | "image/png";
-	/** Override endpoint / fetch (tests). */
-	url?: string;
-	fetch?: typeof fetch;
-}
+/** OpenRouter judge options; `model` defaults to {@link DEFAULT_OPENROUTER_MODEL}. */
+export type OpenRouterJevOptions = HttpJudgeOptions;
 
 const PROMPT = [
 	"You judge a Christmas Pictionary game. The image is a quick hand-drawn sketch, coloured lines on white.",
 	"Answer three questions about it:",
 	"1. `word`: for EVERY option below, the probability (0..1) that the sketch shows it. Probabilities sum to 1.",
 	...WORDS.map((w) => `   - ${w.id}: ${w.description}`),
-	"2. `hasText`: probability (0..1) the sketch contains written letters or words.",
+	`2. \`hasText\`: probability (0..1) for: ${TEXT_INSTRUCTIONS}`,
 	"3. `festive`: integer 0..4, how festive and Christmassy the sketch is (0 = not at all, 4 = bursting with Christmas spirit).",
 ].join("\n");
 
@@ -92,9 +85,7 @@ export function createOpenRouterJev(opts: OpenRouterJevOptions): JevClient {
 
 	return {
 		async judge(image, { signal } = {}): Promise<JevJudgement> {
-			const started = performance.now();
-			const res = await doFetch(url, {
-				method: "POST",
+			const { body, latencyMs, status } = await postJudge<OpenRouterResponse>("OpenRouter", doFetch, url, {
 				headers: {
 					Authorization: `Bearer ${opts.apiKey}`,
 					"Content-Type": "application/json",
@@ -103,22 +94,14 @@ export function createOpenRouterJev(opts: OpenRouterJevOptions): JevClient {
 				body: JSON.stringify(buildOpenRouterRequest(model, image, type)),
 				signal,
 			});
-			const latencyMs = Math.round(performance.now() - started);
-			if (!res.ok) {
-				const text = await res.text().catch(() => "");
-				throw new JevError(`OpenRouter HTTP ${res.status}: ${text.slice(0, 300)}`, res.status);
-			}
-			const body = (await res.json()) as OpenRouterResponse;
 			let answer: Answer;
 			try {
 				answer = JSON.parse(body.choices?.[0]?.message?.content ?? "") as Answer;
 			} catch {
-				throw new JevError(`OpenRouter malformed answer: ${JSON.stringify(body).slice(0, 300)}`, res.status);
+				malformed("OpenRouter", body, status);
 			}
 			const { word, hasText, festive } = answer;
-			if (!word || typeof hasText !== "number" || typeof festive !== "number") {
-				throw new JevError(`OpenRouter malformed answer: ${JSON.stringify(answer).slice(0, 300)}`, res.status);
-			}
+			if (!word || typeof hasText !== "number" || typeof festive !== "number") malformed("OpenRouter", answer, status);
 
 			const probabilities = {} as Record<WordId, number>;
 			let sum = 0;
@@ -133,7 +116,7 @@ export function createOpenRouterJev(opts: OpenRouterJevOptions): JevClient {
 			return {
 				probabilities,
 				textProbability: Math.max(0, Math.min(1, hasText)),
-				festive: Math.max(0, Math.min(FESTIVE_MAX, Math.round(festive))),
+				festive: clampFestive(festive),
 				latencyMs,
 				tokens: (usage.prompt_tokens ?? 0) + (usage.completion_tokens ?? 0),
 				costUsd: usage.cost,

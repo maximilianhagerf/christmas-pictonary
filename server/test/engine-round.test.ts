@@ -40,8 +40,8 @@ function game(n = 3) {
 	const start = (at = now) => go({ type: "start_round", connId: "s" }, at);
 	const word = () => room()?.round?.wordId as WordId;
 	const other = () => WORD_IDS.find((w) => w !== word()) as WordId;
-	const guess = (playerId: string, j: JevJudgement, at = now) =>
-		go({ type: "guess_result", code, playerId, judgement: j }, at);
+	const guess = (playerId: string, j: JevJudgement, at = now, round?: number) =>
+		go({ type: "guess_result", code, playerId, judgement: j, round }, at);
 	const tick = (at: number) => go({ type: "tick" }, at);
 	return { code, room, go, start, word, other, guess, tick, now: () => now };
 }
@@ -79,11 +79,29 @@ test(`win at top-1 + ≥${WIN_PROBABILITY}; no win just below or when not top-1`
 test("cheater guesses never win, are counted and broadcast", () => {
 	const g = game(1);
 	g.start();
-	const r = g.guess("p1", judgement(g.word(), 0.99, { text: 0.9 }));
+	let r = g.guess("p1", judgement(g.word(), 0.99, { text: 0.9 }));
+	expect(r.out.map((o) => o.message.type)).not.toContain("cheater");
+	r = g.guess("p1", judgement(g.word(), 0.99, { text: 0.9 }));
 	expect(r.out.map((o) => o.message.type)).toContain("cheater");
 	expect(g.room()?.round?.status).toBe("drawing");
 	expect(g.room()?.players[0]?.cheaterCount).toBe(1);
 	expect(g.room()?.round?.peaks.p1).toBeUndefined();
+});
+
+test("a late answer for an earlier round only updates stats", () => {
+	const g = game(1);
+	g.start(0);
+	g.tick(ROUND_MS);
+	g.tick(ROUND_MS + ROUND_END_MS);
+	g.start(ROUND_MS + ROUND_END_MS + 1);
+	expect(g.room()?.round?.number).toBe(2);
+	const r = g.guess("p1", judgement(g.word(), 0.99), ROUND_MS + ROUND_END_MS + 2, 1);
+	expect(r.out.map((o) => o.message.type)).toEqual(["room_state"]);
+	expect(g.room()?.round?.status).toBe("drawing");
+	expect(g.room()?.players[0]?.lastGuess).toBeNull();
+	expect(g.room()?.stats.calls).toBe(1);
+	g.guess("p1", judgement(g.word(), 0.99), ROUND_MS + ROUND_END_MS + 3, 2);
+	expect(g.room()?.round).toMatchObject({ status: "ended", winnerId: "p1" });
 });
 
 test("timeout ends the round as a Jev win, then results after the round-end moment", () => {

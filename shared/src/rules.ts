@@ -5,8 +5,13 @@ export const TOTAL_ROUNDS = 5;
 export const ROUND_END_MS = 5_000;
 /** Correct Word must be Jev's top pick with at least this probability to win. */
 export const WIN_PROBABILITY = 0.5;
-/** `textProbability` at or above this marks a guess as cheating. Tuned by the sketch test. */
-export const TEXT_THRESHOLD = 0.5;
+/**
+ * `textProbability` at or above this marks a judgement as "text seen". Such a judgement never counts
+ * (no win, no peak, last good guess kept). Kept high: early strokes often look a bit like letters.
+ */
+export const TEXT_THRESHOLD = 0.75;
+/** Consecutive "text seen" judgements for one Player before the 🚫 CHEATER flash fires and is counted. */
+export const CHEATER_STREAK = 2;
 /** Points for 1st, 2nd, 3rd. */
 export const PLACE_POINTS = [3, 2, 1] as const;
 export const NAME_MAX = 12;

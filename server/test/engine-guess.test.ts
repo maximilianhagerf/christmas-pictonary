@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { AVATAR_IDS, OUTAGE_FAILURES, WORD_IDS, type WordId } from "@xmas/shared";
+import { AVATAR_IDS, CHEATER_STREAK, OUTAGE_FAILURES, TEXT_THRESHOLD, WORD_IDS, type WordId } from "@xmas/shared";
 import { type EngineState, initialState, step } from "../src/engine";
 import type { JevJudgement } from "../src/jev";
 
@@ -27,14 +27,36 @@ test("guess result: stores top-1 guess, broadcasts guess + room_state, updates s
 	expect(r.out.map((o) => o.message.type)).toEqual(["guess", "room_state"]);
 });
 
-test("cheater result keeps the last good guess and emits cheater", () => {
+test(`text answers keep the last good guess; cheater fires only after ${CHEATER_STREAK} in a row`, () => {
 	const { state, code } = lobbyWithPlayer();
+	const text = (s: EngineState, at: number) =>
+		step(s, { type: "guess_result", code, playerId: "p1", judgement: judgement("star", 0.9, 0.9) }, at);
 	let r = step(state, { type: "guess_result", code, playerId: "p1", judgement: judgement("tree", 0.8) }, 5);
-	r = step(r.state, { type: "guess_result", code, playerId: "p1", judgement: judgement("star", 0.9, 0.9) }, 6);
+	r = text(r.state, 6);
+	expect(r.out.map((o) => o.message.type)).toEqual(["guess", "room_state"]);
+	expect(r.state.rooms[code]?.room.players[0]?.cheaterCount).toBe(0);
+	for (let i = 1; i < CHEATER_STREAK; i++) r = text(r.state, 6 + i);
 	const player = r.state.rooms[code]?.room.players[0];
 	expect(player?.lastGuess?.topWordId).toBe("tree");
 	expect(player?.cheaterCount).toBe(1);
 	expect(r.out.map((o) => o.message.type)).toEqual(["cheater", "guess", "room_state"]);
+});
+
+test("a clean answer resets the text streak", () => {
+	const { state, code } = lobbyWithPlayer();
+	const send = (s: EngineState, j: JevJudgement) =>
+		step(s, { type: "guess_result", code, playerId: "p1", judgement: j }, 5);
+	let r = send(state, judgement("star", 0.9, 0.9));
+	r = send(r.state, judgement("tree", 0.8));
+	r = send(r.state, judgement("star", 0.9, 0.9));
+	expect(r.out.map((o) => o.message.type)).not.toContain("cheater");
+});
+
+test(`text just below TEXT_THRESHOLD (${TEXT_THRESHOLD}) counts as a normal guess`, () => {
+	const { state, code } = lobbyWithPlayer();
+	const j = judgement("tree", 0.8, TEXT_THRESHOLD - 0.01);
+	const r = step(state, { type: "guess_result", code, playerId: "p1", judgement: j }, 5);
+	expect(r.state.rooms[code]?.room.players[0]?.lastGuess).toMatchObject({ topWordId: "tree", cheater: false });
 });
 
 test("failures keep last good guess; outage at threshold, cleared on success", () => {

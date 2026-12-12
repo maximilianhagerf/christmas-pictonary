@@ -4,14 +4,15 @@
  */
 import { type } from "arktype";
 import { AVATAR_IDS } from "./avatars";
+import { FESTIVE_MAX, NAME_MAX, ROOM_CODE_LENGTH } from "./rules";
 import { WORD_IDS } from "./words";
 
 export const WordIdSchema = type.enumerated(...WORD_IDS);
 export const AvatarIdSchema = type.enumerated(...AVATAR_IDS);
-/** 4 uppercase letters. */
-export const RoomCodeSchema = type(/^[A-Z]{4}$/);
-/** Trimmed-by-client name, 1–12 chars. */
-export const PlayerNameSchema = type("0 < string <= 12");
+/** `ROOM_CODE_LENGTH` uppercase letters. */
+export const RoomCodeSchema = type(new RegExp(`^[A-Z]{${ROOM_CODE_LENGTH}}$`));
+/** Trimmed-by-client name, 1–`NAME_MAX` chars. */
+export const PlayerNameSchema = type(`0 < string <= ${NAME_MAX}` as const);
 
 /** One Jev judgement of a Player's drawing, as shown to clients. */
 export const GuessSchema = type({
@@ -20,8 +21,8 @@ export const GuessSchema = type({
 	/** Probability Jev gave the round's correct Word. */
 	correctProbability: "0 <= number <= 1",
 	textProbability: "0 <= number <= 1",
-	festive: "0 <= number.integer <= 4",
-	/** Text detected: guess did not count. */
+	festive: `0 <= number.integer <= ${FESTIVE_MAX}` as const,
+	/** Text detected (≥ TEXT_THRESHOLD): guess did not count. */
 	cheater: "boolean",
 	/** Epoch ms. */
 	at: "number",

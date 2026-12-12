@@ -5,10 +5,12 @@
  * and delivers each `Outbound` either to one connection or to every connection in a room.
  * Round loop: host `start_round` → drawing (60 s, paused during outage) → ended on first win or timeout
  * → after ROUND_END_MS `results` (or `final` after the last round). Reconnect (#11) is still to come.
+ * Guesses are tagged with the round they were drawn in; a late answer for an earlier round only updates stats.
  */
 import {
-	AVATAR_IDS,
 	type AvatarId,
+	AvatarIdSchema,
+	CHEATER_STREAK,
 	type ErrorCode,
 	MAX_PLAYERS,
 	NAME_MAX,
@@ -16,6 +18,7 @@ import {
 	type PeakMoment,
 	PLACE_POINTS,
 	type Player,
+	PlayerNameSchema,
 	ROOM_CODE_LENGTH,
 	ROOM_IDLE_MS,
 	ROUND_END_MS,
@@ -59,6 +62,8 @@ export type RoomEntry = {
 	festive: Record<string, number>;
 	/** Epoch ms the current round ended; results show ROUND_END_MS later. */
 	endedAt: number | null;
+	/** Consecutive "text seen" judgements per playerId this round (cheater flash at CHEATER_STREAK). */
+	textStreak: Record<string, number>;
 };
 
 /** All engine state. Treat as immutable: `step` returns a new object. */
@@ -77,8 +82,11 @@ export type EngineEvent =
 	| { type: "disconnect"; connId: string }
 	/** Host: start the next round (from lobby or results). */
 	| { type: "start_round"; connId: string }
-	/** Guess scheduler: a Jev call for this Player succeeded. */
-	| { type: "guess_result"; code: string; playerId: string; judgement: JevJudgement }
+	/**
+	 * Guess scheduler: a Jev call for this Player succeeded. `round`: round number the snapshot was drawn in
+	 * (omitted = current); an answer for an earlier round only updates stats.
+	 */
+	| { type: "guess_result"; code: string; playerId: string; judgement: JevJudgement; round?: number }
 	/** Guess scheduler: a Jev call failed; `consecutiveFailures` counts room-wide failures in a row. */
 	| { type: "guess_failure"; code: string; playerId: string; consecutiveFailures: number }
 	| { type: "tick" };
@@ -205,7 +213,7 @@ function generateCode(ctx: Ctx): string {
 }
 
 function isAvatarId(id: string): id is AvatarId {
-	return (AVATAR_IDS as readonly string[]).includes(id);
+	return AvatarIdSchema.allows(id);
 }
 
 function takenAvatars(room: Room): AvatarId[] {
@@ -226,6 +234,7 @@ function createRoom(ctx: Ctx, connId: string) {
 		usedWords: [],
 		festive: {},
 		endedAt: null,
+		textStreak: {},
 	};
 	ctx.state.rooms[code] = entry;
 	ctx.state.connRooms[connId] = code;
@@ -237,9 +246,13 @@ function lookupRoom(ctx: Ctx, connId: string, rawCode: string) {
 	const code = rawCode.toUpperCase();
 	const entry = ctx.state.rooms[code];
 	if (!entry) return ctx.error(connId, "room_not_found", `no room ${code}`);
+	sendRoomInfo(ctx, connId, entry);
+}
+
+function sendRoomInfo(ctx: Ctx, connId: string, entry: RoomEntry) {
 	ctx.send(connId, {
 		type: "room_info",
-		code,
+		code: entry.room.code,
 		takenAvatarIds: takenAvatars(entry.room),
 		full: entry.room.players.length >= MAX_PLAYERS,
 	});
@@ -252,12 +265,15 @@ function join(ctx: Ctx, ev: Extract<EngineEvent, { type: "join" }>) {
 	const existing = ctx.state.rooms[code];
 	if (!existing) return ctx.error(connId, "room_not_found", `no room ${code}`);
 	const name = ev.name.trim();
-	if (name.length === 0 || name.length > NAME_MAX)
+	if (!PlayerNameSchema.allows(name))
 		return ctx.error(connId, "invalid_message", `name must be 1–${NAME_MAX} characters`);
 	if (!isAvatarId(ev.avatarId)) return ctx.error(connId, "invalid_message", "unknown avatar");
 	if (existing.room.players.length >= MAX_PLAYERS) return ctx.error(connId, "room_full", "room is full");
-	if (takenAvatars(existing.room).includes(ev.avatarId))
-		return ctx.error(connId, "avatar_taken", "avatar already taken");
+	if (takenAvatars(existing.room).includes(ev.avatarId)) {
+		// Follow up with fresh room_info so the client can pick a free avatar and retry.
+		ctx.error(connId, "avatar_taken", "avatar already taken");
+		return sendRoomInfo(ctx, connId, existing);
+	}
 
 	const entry = ctx.edit(code);
 	if (!entry) return;
@@ -333,8 +349,10 @@ function median(xs: number[]): number | null {
 }
 
 /**
- * Store a Player's newest Jev answer and broadcast it. A cheater answer (text detected) never replaces
- * the last good guess; it bumps the cheater count and emits `cheater`. Round win logic lives in #9.
+ * Store a Player's newest Jev answer and broadcast it. A "text seen" answer (≥ TEXT_THRESHOLD) never counts and
+ * never replaces the last good guess; from the CHEATER_STREAK-th in a row on, each bumps the cheater count and emits `cheater`,
+ * so a first stroke that merely looks like a letter is ignored quietly. An answer for an earlier round
+ * (`ev.round` ≠ current) only updates stats. A counting answer can win the round.
  */
 function guessResult(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_result" }>) {
 	const entry = ctx.edit(ev.code);
@@ -342,19 +360,7 @@ function guessResult(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_result" }
 	if (!entry || !player) return;
 	const j = ev.judgement;
 	const { room } = entry;
-	const top = topWord(j.probabilities);
-	const cheater = j.textProbability >= TEXT_THRESHOLD;
-	const guess = {
-		topWordId: top.wordId,
-		topProbability: top.probability,
-		correctProbability: room.round ? clamp01(j.probabilities[room.round.wordId] ?? 0) : 0,
-		textProbability: clamp01(j.textProbability),
-		festive: j.festive,
-		cheater,
-		at: ctx.now,
-	};
 	const round = room.round;
-	const counts = round?.status === "drawing" && !player.waiting;
 	entry.latencies.push(j.latencyMs);
 	room.stats.calls++;
 	room.stats.totalTokens += j.tokens;
@@ -366,10 +372,29 @@ function guessResult(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_result" }
 		round.endsAt = ctx.now + round.pausedRemainingMs;
 		round.pausedRemainingMs = null;
 	}
+	if (ev.round !== undefined && ev.round !== round?.number) return ctx.broadcast(entry); // stale answer
+
+	const top = topWord(j.probabilities);
+	const cheater = j.textProbability >= TEXT_THRESHOLD;
+	const guess = {
+		topWordId: top.wordId,
+		topProbability: top.probability,
+		correctProbability: round ? clamp01(j.probabilities[round.wordId] ?? 0) : 0,
+		textProbability: clamp01(j.textProbability),
+		festive: j.festive,
+		cheater,
+		at: ctx.now,
+	};
+	const counts = round?.status === "drawing" && !player.waiting;
 	if (cheater) {
-		player.cheaterCount++;
-		ctx.out.push({ to: { room: room.code }, message: { type: "cheater", playerId: player.id } });
+		const streak = (entry.textStreak[player.id] ?? 0) + 1;
+		entry.textStreak[player.id] = streak;
+		if (streak >= CHEATER_STREAK) {
+			player.cheaterCount++;
+			ctx.out.push({ to: { room: room.code }, message: { type: "cheater", playerId: player.id } });
+		}
 	} else {
+		entry.textStreak[player.id] = 0;
 		player.lastGuess = guess;
 	}
 	ctx.out.push({ to: { room: room.code }, message: { type: "guess", playerId: player.id, guess } });
@@ -459,6 +484,7 @@ function startRound(ctx: Ctx, connId: string) {
 	entry.usedWords.push(wordId);
 	entry.festive = {};
 	entry.endedAt = null;
+	entry.textStreak = {};
 	for (const p of entry.room.players) {
 		p.waiting = false;
 		p.lastGuess = null;
@@ -486,7 +512,7 @@ function startRound(ctx: Ctx, connId: string) {
 function endRound(ctx: Ctx, entry: RoomEntry, winnerId: string | null) {
 	const { room } = entry;
 	const round = room.round;
-	if (!round || round.status !== "drawing") return;
+	if (round?.status !== "drawing") return;
 	round.status = "ended";
 	round.winnerId = winnerId;
 	round.pausedRemainingMs = null;

@@ -84,7 +84,8 @@ export function startServer(opts: AppOptions) {
 	const scheduler = new GuessScheduler({
 		jev: opts.jev,
 		...opts.scheduler,
-		onResult: (code, playerId, judgement) => dispatch({ type: "guess_result", code, playerId, judgement }),
+		onResult: (code, playerId, judgement, round) =>
+			dispatch({ type: "guess_result", code, playerId, judgement, round }),
 		onFailure: (code, playerId, consecutiveFailures) =>
 			dispatch({ type: "guess_failure", code, playerId, consecutiveFailures }),
 	});
@@ -124,7 +125,7 @@ export function startServer(opts: AppOptions) {
 			return sendTo(ws, { type: "error", code: "invalid_message", message: "snapshot must be a JPEG ≤ 512 KB" });
 		const jpeg = new Uint8Array(bytes); // own copy; Bun may reuse the buffer
 		server.publish(screenTopic(code), encodeSnapshotFrame(role.playerId, jpeg));
-		scheduler.submit(code, role.playerId, jpeg);
+		scheduler.submit(code, role.playerId, jpeg, room.round.number);
 	}
 
 	async function serveStatic(pathname: string): Promise<Response> {

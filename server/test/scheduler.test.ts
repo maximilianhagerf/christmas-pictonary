@@ -58,14 +58,14 @@ const img = (n: number) => new Uint8Array([0xff, 0xd8, n]);
 function setup() {
 	const clock = fakeTimers();
 	const { jev, calls } = fakeJev();
-	const results: { room: string; playerId: string; j: JevJudgement }[] = [];
+	const results: { room: string; playerId: string; j: JevJudgement; tag?: number }[] = [];
 	const failures: { room: string; playerId: string; n: number }[] = [];
 	const logs: JevCallLog[] = [];
 	const s = new GuessScheduler({
 		jev,
 		timers: clock.timers,
 		log: (e) => logs.push(e),
-		onResult: (room, playerId, j) => results.push({ room, playerId, j }),
+		onResult: (room, playerId, j, tag) => results.push({ room, playerId, j, tag }),
 		onFailure: (room, playerId, n) => failures.push({ room, playerId, n }),
 	});
 	return { s, clock, calls, results, failures, logs };
@@ -82,6 +82,17 @@ describe("guess scheduler", () => {
 		// other Players are independent
 		s.submit("ROOM", "p2", img(9));
 		expect(calls).toHaveLength(2);
+	});
+
+	test("each result carries the tag of its snapshot", async () => {
+		const { s, calls, results } = setup();
+		s.submit("ROOM", "p1", img(1), 1);
+		s.submit("ROOM", "p1", img(2), 2);
+		calls[0]?.resolve(judgement());
+		await flush();
+		calls[1]?.resolve(judgement());
+		await flush();
+		expect(results.map((r) => r.tag)).toEqual([1, 2]);
 	});
 
 	test("latest pending image wins, stale ones dropped", async () => {
