@@ -1,0 +1,283 @@
+/**
+ * Room engine: a pure state machine `(state, event, now, rng) → { state, out }`. No I/O.
+ *
+ * The websocket layer gives every socket a `connId`, turns inbound frames into `EngineEvent`s,
+ * and delivers each `Outbound` either to one connection or to every connection in a room.
+ * Round events (start round, guess result/failure, reconnect) slot in as more `EngineEvent` variants.
+ */
+import {
+	AVATAR_IDS,
+	type AvatarId,
+	type ErrorCode,
+	MAX_PLAYERS,
+	NAME_MAX,
+	type Player,
+	ROOM_CODE_LENGTH,
+	ROOM_IDLE_MS,
+	type Room,
+	type ServerMessage,
+	TOTAL_ROUNDS,
+} from "@xmas/shared";
+
+/** Room code letters: A–Z without the easily confused I, L, O. */
+export const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ";
+
+/** Who a session token / connection belongs to. Screen = host, no avatar. */
+export type Role = { kind: "host" } | { kind: "player"; playerId: string };
+
+/** Server-side room: the public `Room` broadcast to clients plus private bookkeeping. */
+export type RoomEntry = {
+	room: Room;
+	/** Session token → role. Lets a dropped client reconnect (#11). */
+	sessions: Record<string, Role>;
+	/** Live connection id → role. */
+	conns: Record<string, Role>;
+	/** Epoch ms of the last event touching this room; drives idle cleanup. */
+	lastActivityAt: number;
+	/** Counter for Player ids (`p1`, `p2`, …). */
+	nextPlayerSeq: number;
+};
+
+/** All engine state. Treat as immutable: `step` returns a new object. */
+export type EngineState = {
+	rooms: Record<string, RoomEntry>;
+	/** Connection id → room code, for every connection that created or joined a room. */
+	connRooms: Record<string, string>;
+};
+
+/** Inputs to the engine. */
+export type EngineEvent =
+	| { type: "create_room"; connId: string }
+	| { type: "lookup_room"; connId: string; code: string }
+	| { type: "join"; connId: string; code: string; name: string; avatarId: string }
+	| { type: "choose_avatar"; connId: string; avatarId: string }
+	| { type: "disconnect"; connId: string }
+	| { type: "tick" };
+
+/** Where an outbound message goes. `room`: every live connection in that room. */
+export type Target = { conn: string } | { room: string };
+
+/** One message the websocket layer must send. */
+export type Outbound = { to: Target; message: ServerMessage };
+
+/** Result of one engine step. `closedRooms`: rooms removed this step (unsubscribe their sockets). */
+export type StepResult = { state: EngineState; out: Outbound[]; closedRooms: string[] };
+
+/** Fresh engine state with no rooms. */
+export function initialState(): EngineState {
+	return { rooms: {}, connRooms: {} };
+}
+
+/** Random source in [0, 1). Injected so tests are deterministic. */
+export type Rng = () => number;
+
+/**
+ * Apply one event. Pure: never mutates `state`, no I/O; time and randomness come in as arguments.
+ */
+export function step(state: EngineState, event: EngineEvent, now: number, rng: Rng = Math.random): StepResult {
+	const ctx = new Ctx(state, now, rng);
+	switch (event.type) {
+		case "create_room":
+			createRoom(ctx, event.connId);
+			break;
+		case "lookup_room":
+			lookupRoom(ctx, event.connId, event.code);
+			break;
+		case "join":
+			join(ctx, event);
+			break;
+		case "choose_avatar":
+			chooseAvatar(ctx, event.connId, event.avatarId);
+			break;
+		case "disconnect":
+			disconnect(ctx, event.connId);
+			break;
+		case "tick":
+			tick(ctx);
+			break;
+	}
+	return { state: ctx.state, out: ctx.out, closedRooms: ctx.closedRooms };
+}
+
+/** Public room snapshot as broadcast in `room_state` (a copy, safe to serialize). */
+export function roomStateMessage(entry: RoomEntry): ServerMessage {
+	return { type: "room_state", room: structuredClone(entry.room) };
+}
+
+// ---------- internals ----------
+
+/** Copy-on-write helper for one step. */
+class Ctx {
+	state: EngineState;
+	out: Outbound[] = [];
+	closedRooms: string[] = [];
+	constructor(
+		prev: EngineState,
+		readonly now: number,
+		readonly rng: Rng,
+	) {
+		this.state = { rooms: { ...prev.rooms }, connRooms: { ...prev.connRooms } };
+	}
+	/** Mutable copy of a room, marked active now. */
+	edit(code: string): RoomEntry | undefined {
+		const cur = this.state.rooms[code];
+		if (!cur) return undefined;
+		const copy = structuredClone(cur);
+		copy.lastActivityAt = this.now;
+		this.state.rooms[code] = copy;
+		return copy;
+	}
+	send(connId: string, message: ServerMessage) {
+		this.out.push({ to: { conn: connId }, message });
+	}
+	error(connId: string, code: ErrorCode, message: string) {
+		this.send(connId, { type: "error", code, message });
+	}
+	broadcast(entry: RoomEntry) {
+		this.out.push({ to: { room: entry.room.code }, message: roomStateMessage(entry) });
+	}
+	token(): string {
+		let t = "";
+		for (let i = 0; i < 24; i++) t += Math.floor(this.rng() * 36).toString(36);
+		return t;
+	}
+}
+
+function newRoom(code: string): Room {
+	return {
+		code,
+		phase: "lobby",
+		players: [],
+		round: null,
+		roundsPlayed: 0,
+		totalRounds: TOTAL_ROUNDS,
+		lastResult: null,
+		outage: false,
+		stats: { calls: 0, failures: 0, medianLatencyMs: null, totalTokens: 0, estimatedCostUsd: 0, peakMoments: [] },
+	};
+}
+
+function generateCode(ctx: Ctx): string {
+	for (;;) {
+		let code = "";
+		for (let i = 0; i < ROOM_CODE_LENGTH; i++)
+			code += ROOM_CODE_ALPHABET[Math.floor(ctx.rng() * ROOM_CODE_ALPHABET.length)];
+		if (!ctx.state.rooms[code]) return code;
+	}
+}
+
+function isAvatarId(id: string): id is AvatarId {
+	return (AVATAR_IDS as readonly string[]).includes(id);
+}
+
+function takenAvatars(room: Room): AvatarId[] {
+	return room.players.map((p) => p.avatarId);
+}
+
+function createRoom(ctx: Ctx, connId: string) {
+	if (ctx.state.connRooms[connId]) return ctx.error(connId, "bad_state", "already in a room");
+	const code = generateCode(ctx);
+	const token = ctx.token();
+	const entry: RoomEntry = {
+		room: newRoom(code),
+		sessions: { [token]: { kind: "host" } },
+		conns: { [connId]: { kind: "host" } },
+		lastActivityAt: ctx.now,
+		nextPlayerSeq: 1,
+	};
+	ctx.state.rooms[code] = entry;
+	ctx.state.connRooms[connId] = code;
+	ctx.send(connId, { type: "room_created", code, token });
+	ctx.broadcast(entry);
+}
+
+function lookupRoom(ctx: Ctx, connId: string, rawCode: string) {
+	const code = rawCode.toUpperCase();
+	const entry = ctx.state.rooms[code];
+	if (!entry) return ctx.error(connId, "room_not_found", `no room ${code}`);
+	ctx.send(connId, {
+		type: "room_info",
+		code,
+		takenAvatarIds: takenAvatars(entry.room),
+		full: entry.room.players.length >= MAX_PLAYERS,
+	});
+}
+
+function join(ctx: Ctx, ev: Extract<EngineEvent, { type: "join" }>) {
+	const { connId } = ev;
+	if (ctx.state.connRooms[connId]) return ctx.error(connId, "bad_state", "already in a room");
+	const code = ev.code.toUpperCase();
+	const existing = ctx.state.rooms[code];
+	if (!existing) return ctx.error(connId, "room_not_found", `no room ${code}`);
+	const name = ev.name.trim();
+	if (name.length === 0 || name.length > NAME_MAX)
+		return ctx.error(connId, "invalid_message", `name must be 1–${NAME_MAX} characters`);
+	if (!isAvatarId(ev.avatarId)) return ctx.error(connId, "invalid_message", "unknown avatar");
+	if (existing.room.players.length >= MAX_PLAYERS) return ctx.error(connId, "room_full", "room is full");
+	if (takenAvatars(existing.room).includes(ev.avatarId))
+		return ctx.error(connId, "avatar_taken", "avatar already taken");
+
+	const entry = ctx.edit(code);
+	if (!entry) return;
+	const playerId = `p${entry.nextPlayerSeq++}`;
+	const player: Player = {
+		id: playerId,
+		name,
+		avatarId: ev.avatarId,
+		connected: true,
+		// Late joiner: watches until the next round starts.
+		waiting: entry.room.phase === "round",
+		score: 0,
+		cheaterCount: 0,
+		lastGuess: null,
+	};
+	entry.room.players.push(player);
+	const token = ctx.token();
+	entry.sessions[token] = { kind: "player", playerId };
+	entry.conns[connId] = { kind: "player", playerId };
+	ctx.state.connRooms[connId] = code;
+	ctx.send(connId, { type: "joined", playerId, token });
+	ctx.broadcast(entry);
+}
+
+function chooseAvatar(ctx: Ctx, connId: string, avatarId: string) {
+	const code = ctx.state.connRooms[connId];
+	const role = code ? ctx.state.rooms[code]?.conns[connId] : undefined;
+	if (!code || role?.kind !== "player") return ctx.error(connId, "bad_state", "not a player in a room");
+	if (!isAvatarId(avatarId)) return ctx.error(connId, "invalid_message", "unknown avatar");
+	const current = ctx.state.rooms[code];
+	const me = current?.room.players.find((p) => p.id === role.playerId);
+	if (!current || !me) return ctx.error(connId, "bad_state", "not a player in a room");
+	if (me.avatarId === avatarId) return;
+	if (takenAvatars(current.room).includes(avatarId)) return ctx.error(connId, "avatar_taken", "avatar already taken");
+	const entry = ctx.edit(code);
+	const player = entry?.room.players.find((p) => p.id === role.playerId);
+	if (!entry || !player) return;
+	player.avatarId = avatarId;
+	ctx.broadcast(entry);
+}
+
+function disconnect(ctx: Ctx, connId: string) {
+	const code = ctx.state.connRooms[connId];
+	delete ctx.state.connRooms[connId];
+	if (!code) return;
+	const entry = ctx.edit(code);
+	if (!entry) return;
+	const role = entry.conns[connId];
+	delete entry.conns[connId];
+	if (role?.kind !== "player") return;
+	const player = entry.room.players.find((p) => p.id === role.playerId);
+	// Player keeps name, avatar and score so it can reconnect.
+	if (player) player.connected = false;
+	ctx.broadcast(entry);
+}
+
+function tick(ctx: Ctx) {
+	for (const [code, entry] of Object.entries(ctx.state.rooms)) {
+		if (ctx.now - entry.lastActivityAt < ROOM_IDLE_MS) continue;
+		ctx.out.push({ to: { room: code }, message: { type: "error", code: "session_expired", message: "room closed" } });
+		for (const connId of Object.keys(entry.conns)) delete ctx.state.connRooms[connId];
+		delete ctx.state.rooms[code];
+		ctx.closedRooms.push(code);
+	}
+}

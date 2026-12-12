@@ -14,6 +14,8 @@ export const ClientMessageSchema = type.or(
 	{ type: "'lookup_room'", code: RoomCodeSchema },
 	/** Player joins with name + avatar. Answer: `joined` + `room_state`, or `error`. */
 	{ type: "'join'", code: RoomCodeSchema, name: PlayerNameSchema, avatarId: AvatarIdSchema },
+	/** Joined Player switches to a free avatar. Answer: `room_state`, or `error` (`avatar_taken`). */
+	{ type: "'choose_avatar'", avatarId: AvatarIdSchema },
 	/** Rejoin with session token from localStorage (Player or Screen). */
 	{ type: "'reconnect'", code: RoomCodeSchema, token: "string" },
 	/** Host only. */
