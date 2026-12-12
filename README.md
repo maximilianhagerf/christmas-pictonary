@@ -29,7 +29,15 @@ fly logs                                     # every Jev call is logged: {"jev":
 
 Mock mode on Fly (Jev down, disclose it): `fly secrets set JEV_MOCK=1`.
 
-Judge selection: `JEV_MOCK=1` → mock; `OPENROUTER_API_KEY` set → OpenRouter vision model (`OPENROUTER_MODEL`, default `google/gemini-3.1-flash-lite`, structured outputs, real cost from OpenRouter's `usage.cost`); else TypeSafe Jev (`TYPESAFE_API_KEY`).
+Judge selection: `JEV_MOCK=1` → mock; `OPENROUTER_API_KEY` set → **Jev via OpenRouter** (`typesafe/jev-1.14`, override with `JEV_MODEL`); `JUDGE=gemini` → backup Gemini judge (`OPENROUTER_MODEL`, default `google/gemini-3.1-flash-lite`); only `TYPESAFE_API_KEY` → Jev direct from TypeSafe. Real cost comes from OpenRouter's `usage.cost`. Switch to the backup live without a deploy: `fly secrets set JUDGE=gemini` (undo: `fly secrets unset JUDGE`). See `docs/adr/`.
+
+## Run locally (UI feedback loop)
+
+```sh
+JEV_MOCK=1 bun run dev                       # server :3000 + Vite :5173, fake judge, no key needed
+```
+
+Open `http://<your-LAN-IP>:5173/screen` on the laptop (`ipconfig getifaddr en0`), so the join QR points phones on the same wifi at it. With an `OPENROUTER_API_KEY` in `.env` (and no `JEV_MOCK`) the real judge is used.
 
 Check the image locally: `docker build -t xmas . && docker run --rm -e JEV_MOCK=1 -p 8080:8080 xmas`.
 
@@ -40,7 +48,7 @@ If venue wifi or Fly fails, run the same build on a laptop:
 ```sh
 bun install
 bun run build                                # client → client/dist
-TYPESAFE_API_KEY=... bun run start           # or JEV_MOCK=1 bun run start; serves :3000 (PORT to change)
+OPENROUTER_API_KEY=... bun run start         # or JEV_MOCK=1 bun run start; serves :3000 (PORT to change)
 ```
 
 Then expose it, either:

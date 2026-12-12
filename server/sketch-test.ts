@@ -9,20 +9,14 @@
  * (e.g. `tree__gen1.jpg`); everything else is "real".
  *
  * Usage: bun run sketch [--hint] [--concurrency 3] [--dir sketch-test/images] [--out sketch-test/results/run]
- * Env: OPENROUTER_API_KEY (+ OPENROUTER_MODEL) to judge via OpenRouter, else TYPESAFE_API_KEY,
- * JEV_MODEL (default jev-latest), JEV_URL (override endpoint).
+ * Env: same judge selection as the server (`createJevClient`): OPENROUTER_API_KEY → Jev via OpenRouter,
+ * `JUDGE=gemini` → Gemini (OPENROUTER_MODEL), only TYPESAFE_API_KEY → Jev direct; JEV_MODEL overrides the Jev model.
  */
 import { readdir } from "node:fs/promises";
 import { basename, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 import { getWord, WIN_PROBABILITY, type WordId } from "@xmas/shared";
-import {
-	createOpenRouterJev,
-	createRealJev,
-	DEFAULT_JEV_MODEL,
-	DEFAULT_OPENROUTER_MODEL,
-	type JevJudgement,
-} from "./src/jev";
+import { createJevClient, type JevJudgement, jevKind } from "./src/jev";
 
 const USD_PER_MTOK = 0.042;
 
@@ -55,19 +49,19 @@ interface Row {
 	probabilities?: Record<WordId, number>;
 }
 
-const openRouterKey = process.env.OPENROUTER_API_KEY;
-const apiKey = process.env.TYPESAFE_API_KEY;
-if (!openRouterKey && !apiKey) {
+const env: Record<string, string | undefined> = {
+	...process.env,
+	JEV_MOCK: undefined,
+	JEV_STATE_HINT: args.hint ? "1" : undefined,
+};
+if (!env.OPENROUTER_API_KEY && !env.TYPESAFE_API_KEY) {
 	console.error("OPENROUTER_API_KEY or TYPESAFE_API_KEY missing (put it in .env)");
 	process.exit(1);
 }
-const model = openRouterKey
-	? process.env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL
-	: process.env.JEV_MODEL || DEFAULT_JEV_MODEL;
+const kind = jevKind(env);
+const model = `${kind}${kind === "gemini" ? ` ${env.OPENROUTER_MODEL ?? "default"}` : env.JEV_MODEL ? ` ${env.JEV_MODEL}` : ""}`;
 const concurrency = Math.max(1, Number(args.concurrency) || 3);
-const jev = openRouterKey
-	? createOpenRouterJev({ apiKey: openRouterKey, model })
-	: createRealJev({ apiKey: apiKey ?? "", model, stateHint: args.hint, url: process.env.JEV_URL || undefined });
+const jev = createJevClient(env);
 
 const files = (await readdir(args.dir, { recursive: true }))
 	.filter((f) => /\.jpe?g$/i.test(f))
@@ -222,7 +216,7 @@ images            ${rows.length} (${summary.errors} errors)
 top-1 accuracy    ${pct(ok.filter((r) => r.top1Correct).length, ok.length)} overall | real ${pct(real.top1, real.n)} | generated ${pct(gen.top1, gen.n)}
 latency           median ${summary.medianLatencyMs}ms | p95 ${summary.p95LatencyMs}ms
 tokens            ${tokens} total | ${summary.avgTokens}/call
-cost              $${summary.costUsd.toFixed(6)} total | $${summary.costPerCallUsd.toFixed(8)}/call${openRouterKey ? "" : ` @ $${USD_PER_MTOK}/Mtok`}
+cost              $${summary.costUsd.toFixed(6)} total | $${summary.costPerCallUsd.toFixed(8)}/call${env.OPENROUTER_API_KEY ? "" : ` @ $${USD_PER_MTOK}/Mtok`}
 hasText           avg ${f2(summary.avgHasText)} | max ${f2(summary.maxHasText)}
 gate (≥60% real hit, median <1.5s): ${(summary.hitRateReal ?? summary.hitRate) >= 0.6 && summary.medianLatencyMs < 1500 ? "PASS ✅" : "FAIL ❌"}
 

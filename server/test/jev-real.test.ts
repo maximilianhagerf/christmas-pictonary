@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { WORD_IDS } from "@xmas/shared";
-import { createRealJev, JevError, SKETCH_HINT } from "../src/jev";
+import { createRealJev, DEFAULT_OPENROUTER_JEV_MODEL, JevError, OPENROUTER_JEV_URL, SKETCH_HINT } from "../src/jev";
 
 const jpeg = new Uint8Array([0xff, 0xd8, 1, 2, 3]);
 
@@ -59,6 +59,27 @@ describe("real Jev", () => {
 		const req = await requestJson(calls[0]?.init ?? {});
 		expect(req.model).toBe("jev-1.14.0");
 		expect(req.state.note).toBe(SKETCH_HINT);
+	});
+
+	test("via OpenRouter: JSON body, image inline as base64, pinned model, real cost", async () => {
+		const { fn, calls } = fakeFetch(200, { ...okBody, usage: { input_tokens: 900, cost: 0.00004 } });
+		const j = await createRealJev({ apiKey: "or", via: "openrouter", fetch: fn }).judge(jpeg);
+		const { url, init } = calls[0] ?? { url: "", init: {} };
+		expect(url).toBe(OPENROUTER_JEV_URL);
+		const headers = init.headers as Record<string, string>;
+		expect(headers.Authorization).toBe("Bearer or");
+		expect(headers["TypeSafe-Danger-Zone-Images"]).toBeUndefined();
+		const req = JSON.parse(init.body as string);
+		expect(req.model).toBe(DEFAULT_OPENROUTER_JEV_MODEL);
+		expect(req.state).toEqual({ drawing: "drawing-img" });
+		expect(req.assets["drawing-img"]).toEqual({
+			type: "image",
+			format: "jpeg",
+			data_base64: Buffer.from(jpeg).toString("base64"),
+		});
+		expect(Object.keys(req.questions)).toEqual(["word", "hasText", "festive"]);
+		expect(j.probabilities.tree).toBe(0.8);
+		expect(j.costUsd).toBe(0.00004);
 	});
 
 	test("HTTP error throws JevError with status", async () => {

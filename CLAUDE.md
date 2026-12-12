@@ -18,7 +18,7 @@ Hackathon multiplayer drawing game. Players draw a Christmas Word on phones; Jev
 - `bun run check` — biome lint + `tsc` typecheck + `bun test`. Must pass before commit.
 - `bun run lint:fix` — biome autofix/format.
 
-Env (`.env`, git-ignored; see `.env.example`): `JEV_MOCK=1` (mock Jev, no network), `OPENROUTER_API_KEY` + `OPENROUTER_MODEL` (OpenRouter judge, preferred when set), else `TYPESAFE_API_KEY` + `JEV_MODEL`.
+Env (`.env`, git-ignored; see `.env.example`): `JEV_MOCK=1` (mock judge, no network), `OPENROUTER_API_KEY` (judge = Jev via OpenRouter; `JUDGE=gemini` + `OPENROUTER_MODEL` = backup), else `TYPESAFE_API_KEY` (Jev direct); `JEV_MODEL` overrides the Jev model. Decisions: `docs/adr/`.
 
 ## Contract rules
 

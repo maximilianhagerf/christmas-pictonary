@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { WORD_IDS } from "@xmas/shared";
-import { createJevClient, createOpenRouterJev, DEFAULT_OPENROUTER_MODEL, JevError } from "../src/jev";
+import { createJevClient, createOpenRouterJev, DEFAULT_OPENROUTER_MODEL, JevError, jevKind } from "../src/jev";
 
 const jpeg = new Uint8Array([0xff, 0xd8, 1, 2, 3]);
 
@@ -59,8 +59,14 @@ describe("OpenRouter Jev", () => {
 		await expect(createOpenRouterJev({ apiKey: "k", fetch: fn }).judge(jpeg)).rejects.toBeInstanceOf(JevError);
 	});
 
-	test("createJevClient picks OpenRouter when OPENROUTER_API_KEY is set, errors with no key", () => {
+	test("judge selection: Jev via OpenRouter by default, JUDGE=gemini backup, TypeSafe-only key, mock", () => {
+		expect(jevKind({ OPENROUTER_API_KEY: "k" })).toBe("jev-openrouter");
+		expect(jevKind({ OPENROUTER_API_KEY: "k", TYPESAFE_API_KEY: "t" })).toBe("jev-openrouter");
+		expect(jevKind({ OPENROUTER_API_KEY: "k", JUDGE: "gemini" })).toBe("gemini");
+		expect(jevKind({ TYPESAFE_API_KEY: "t" })).toBe("jev-typesafe");
+		expect(jevKind({ JEV_MOCK: "1", OPENROUTER_API_KEY: "k" })).toBe("mock");
 		expect(createJevClient({ OPENROUTER_API_KEY: "k" })).toBeDefined();
 		expect(() => createJevClient({})).toThrow(/OPENROUTER_API_KEY/);
+		expect(() => createJevClient({ JUDGE: "gemini" })).toThrow(/OPENROUTER_API_KEY/);
 	});
 });
