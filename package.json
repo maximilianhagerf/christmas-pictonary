@@ -1,0 +1,25 @@
+{
+	"name": "christmas-pictionary",
+	"private": true,
+	"type": "module",
+	"workspaces": [
+		"server",
+		"client",
+		"shared"
+	],
+	"scripts": {
+		"dev": "bun run --filter '@xmas/server' --filter '@xmas/client' dev",
+		"build": "bun run --filter '@xmas/client' build",
+		"start": "bun server/src/index.ts",
+		"lint": "biome check .",
+		"lint:fix": "biome check --write .",
+		"typecheck": "tsc -p tsconfig.json --noEmit",
+		"test": "bun test",
+		"check": "bun run lint && bun run typecheck && bun run test"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.11",
+		"@types/bun": "^1.4.5",
+		"typescript": "^7.0.2"
+	}
+}

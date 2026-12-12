@@ -1,0 +1,19 @@
+/** Game constants shared by server and client. */
+export const ROUND_MS = 60_000;
+export const TOTAL_ROUNDS = 5;
+/** Correct Word must be Jev's top pick with at least this probability to win. */
+export const WIN_PROBABILITY = 0.5;
+/** `textProbability` at or above this marks a guess as cheating. Tuned by the sketch test. */
+export const TEXT_THRESHOLD = 0.5;
+/** Points for 1st, 2nd, 3rd. */
+export const PLACE_POINTS = [3, 2, 1] as const;
+export const NAME_MAX = 12;
+export const ROOM_CODE_LENGTH = 4;
+/** Idle rooms are removed after this long. */
+export const ROOM_IDLE_MS = 60 * 60 * 1000;
+/** Festiveness score levels: 0..FESTIVE_MAX. */
+export const FESTIVE_MAX = 4;
+/** Consecutive failed Jev calls in a room that trigger the outage banner + timer pause. */
+export const OUTAGE_FAILURES = 3;
+/** Websocket path. */
+export const WS_PATH = "/ws";
