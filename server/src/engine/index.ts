@@ -11,13 +11,21 @@ import {
 	type ErrorCode,
 	MAX_PLAYERS,
 	NAME_MAX,
+	OUTAGE_FAILURES,
 	type Player,
 	ROOM_CODE_LENGTH,
 	ROOM_IDLE_MS,
 	type Room,
 	type ServerMessage,
+	TEXT_THRESHOLD,
 	TOTAL_ROUNDS,
+	WORD_IDS,
+	type WordId,
 } from "@xmas/shared";
+import type { JevJudgement } from "../jev/types";
+
+/** Jev price: USD per input token ($0.042 per million). */
+export const JEV_USD_PER_TOKEN = 0.042 / 1_000_000;
 
 /** Room code letters: A–Z without the easily confused I, L, O. */
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -36,6 +44,8 @@ export type RoomEntry = {
 	lastActivityAt: number;
 	/** Counter for Player ids (`p1`, `p2`, …). */
 	nextPlayerSeq: number;
+	/** Latency of every successful Jev call this game (for the median). */
+	latencies: number[];
 };
 
 /** All engine state. Treat as immutable: `step` returns a new object. */
@@ -52,6 +62,10 @@ export type EngineEvent =
 	| { type: "join"; connId: string; code: string; name: string; avatarId: string }
 	| { type: "choose_avatar"; connId: string; avatarId: string }
 	| { type: "disconnect"; connId: string }
+	/** Guess scheduler: a Jev call for this Player succeeded. */
+	| { type: "guess_result"; code: string; playerId: string; judgement: JevJudgement }
+	/** Guess scheduler: a Jev call failed; `consecutiveFailures` counts room-wide failures in a row. */
+	| { type: "guess_failure"; code: string; playerId: string; consecutiveFailures: number }
 	| { type: "tick" };
 
 /** Where an outbound message goes. `room`: every live connection in that room. */
@@ -91,6 +105,12 @@ export function step(state: EngineState, event: EngineEvent, now: number, rng: R
 			break;
 		case "disconnect":
 			disconnect(ctx, event.connId);
+			break;
+		case "guess_result":
+			guessResult(ctx, event);
+			break;
+		case "guess_failure":
+			guessFailure(ctx, event);
 			break;
 		case "tick":
 			tick(ctx);
@@ -184,6 +204,7 @@ function createRoom(ctx: Ctx, connId: string) {
 		conns: { [connId]: { kind: "host" } },
 		lastActivityAt: ctx.now,
 		nextPlayerSeq: 1,
+		latencies: [],
 	};
 	ctx.state.rooms[code] = entry;
 	ctx.state.connRooms[connId] = code;
@@ -269,6 +290,71 @@ function disconnect(ctx: Ctx, connId: string) {
 	const player = entry.room.players.find((p) => p.id === role.playerId);
 	// Player keeps name, avatar and score so it can reconnect.
 	if (player) player.connected = false;
+	ctx.broadcast(entry);
+}
+
+/** Top-1 word of a judgement. */
+export function topWord(probabilities: Record<WordId, number>): { wordId: WordId; probability: number } {
+	let best: WordId = WORD_IDS[0] ?? "tree";
+	for (const id of WORD_IDS) if ((probabilities[id] ?? 0) > (probabilities[best] ?? 0)) best = id;
+	return { wordId: best, probability: clamp01(probabilities[best] ?? 0) };
+}
+
+function clamp01(n: number): number {
+	return Math.max(0, Math.min(1, n));
+}
+
+function median(xs: number[]): number | null {
+	if (xs.length === 0) return null;
+	const s = [...xs].sort((a, b) => a - b);
+	const mid = Math.floor(s.length / 2);
+	return s.length % 2 ? (s[mid] ?? 0) : ((s[mid - 1] ?? 0) + (s[mid] ?? 0)) / 2;
+}
+
+/**
+ * Store a Player's newest Jev answer and broadcast it. A cheater answer (text detected) never replaces
+ * the last good guess; it bumps the cheater count and emits `cheater`. Round win logic lives in #9.
+ */
+function guessResult(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_result" }>) {
+	const entry = ctx.edit(ev.code);
+	const player = entry?.room.players.find((p) => p.id === ev.playerId);
+	if (!entry || !player) return;
+	const j = ev.judgement;
+	const { room } = entry;
+	const top = topWord(j.probabilities);
+	const cheater = j.textProbability >= TEXT_THRESHOLD;
+	const guess = {
+		topWordId: top.wordId,
+		topProbability: top.probability,
+		correctProbability: room.round ? clamp01(j.probabilities[room.round.wordId] ?? 0) : 0,
+		textProbability: clamp01(j.textProbability),
+		festive: j.festive,
+		cheater,
+		at: ctx.now,
+	};
+	entry.latencies.push(j.latencyMs);
+	room.stats.calls++;
+	room.stats.totalTokens += j.tokens;
+	room.stats.estimatedCostUsd = room.stats.totalTokens * JEV_USD_PER_TOKEN;
+	room.stats.medianLatencyMs = median(entry.latencies);
+	room.outage = false;
+	if (cheater) {
+		player.cheaterCount++;
+		ctx.out.push({ to: { room: room.code }, message: { type: "cheater", playerId: player.id } });
+	} else {
+		player.lastGuess = guess;
+	}
+	ctx.out.push({ to: { room: room.code }, message: { type: "guess", playerId: player.id, guess } });
+	ctx.broadcast(entry);
+}
+
+/** Count a failed call; keep the last good guess. ≥ OUTAGE_FAILURES in a row sets the outage flag. */
+function guessFailure(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_failure" }>) {
+	const entry = ctx.edit(ev.code);
+	if (!entry) return;
+	entry.room.stats.calls++;
+	entry.room.stats.failures++;
+	entry.room.outage = ev.consecutiveFailures >= OUTAGE_FAILURES;
 	ctx.broadcast(entry);
 }
 

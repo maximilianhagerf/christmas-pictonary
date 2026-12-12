@@ -1,0 +1,177 @@
+/**
+ * Bun.serve app: static client (client/dist) + websocket at `/ws`, wired to the room engine and guess scheduler.
+ *
+ * Topics: `room:<code>` = every connection in a room (JSON state/events),
+ * `screen:<code>` = the room's Screen only (binary snapshot frames).
+ */
+import { join } from "node:path";
+import {
+	type ClientMessage,
+	encodeSnapshotFrame,
+	isJpeg,
+	MAX_SNAPSHOT_BYTES,
+	parseClientMessage,
+	type ServerMessage,
+	WS_PATH,
+} from "@xmas/shared";
+import type { Server, ServerWebSocket } from "bun";
+import { type EngineEvent, type EngineState, initialState, step } from "./engine";
+import type { JevClient } from "./jev";
+import { GuessScheduler, type SchedulerOptions } from "./scheduler";
+
+/** Per-socket data. `room` is set once the socket created or joined a room. */
+type ConnData = { connId: string; room: string | null };
+
+export interface AppOptions {
+	/** Port; 0 = random (tests). */
+	port: number;
+	jev: JevClient;
+	/** Built client directory. Default `client/dist`. */
+	distDir?: string;
+	/** Idle-cleanup tick interval. Default 30 s. */
+	tickMs?: number;
+	/** Passed to the scheduler (timeouts, logging). */
+	scheduler?: Partial<Pick<SchedulerOptions, "log" | "timeoutMs" | "backoffMs" | "timers">>;
+}
+
+const PLACEHOLDER = `<!doctype html><html><head><meta charset="utf-8"><title>Christmas Pictionary vs Jev</title></head>
+<body style="font-family:sans-serif;text-align:center;padding:4rem;background:#14532d;color:white">
+<h1>🎄 Christmas Pictionary vs Jev</h1><p>Server up. Client not built yet (run <code>bun run build</code>, or use the Vite dev server).</p></body></html>`;
+
+const roomTopic = (code: string) => `room:${code}`;
+const screenTopic = (code: string) => `screen:${code}`;
+
+/** Start the server. Returns the Bun server plus `stop()` that also clears the tick interval. */
+export function startServer(opts: AppOptions) {
+	const dist = opts.distDir ?? join(import.meta.dir, "../../client/dist");
+	let state: EngineState = initialState();
+	const sockets = new Map<string, ServerWebSocket<ConnData>>();
+	let connSeq = 0;
+
+	function sendTo(ws: ServerWebSocket<ConnData>, message: ServerMessage) {
+		ws.send(JSON.stringify(message));
+	}
+
+	/** Run one engine step and deliver its output. */
+	function dispatch(event: EngineEvent) {
+		const r = step(state, event, Date.now());
+		state = r.state;
+		// Subscribe sockets that just entered a room.
+		for (const [connId, ws] of sockets) {
+			const code = state.connRooms[connId];
+			if (!code || ws.data.room === code) continue;
+			ws.data.room = code;
+			ws.subscribe(roomTopic(code));
+			if (state.rooms[code]?.conns[connId]?.kind === "host") ws.subscribe(screenTopic(code));
+		}
+		for (const o of r.out) {
+			if ("conn" in o.to) {
+				const ws = sockets.get(o.to.conn);
+				if (ws) sendTo(ws, o.message);
+			} else server.publish(roomTopic(o.to.room), JSON.stringify(o.message));
+		}
+		for (const code of r.closedRooms) {
+			scheduler.removeRoom(code);
+			for (const ws of sockets.values()) {
+				if (ws.data.room !== code) continue;
+				ws.unsubscribe(roomTopic(code));
+				ws.unsubscribe(screenTopic(code));
+				ws.data.room = null;
+			}
+		}
+	}
+
+	const scheduler = new GuessScheduler({
+		jev: opts.jev,
+		...opts.scheduler,
+		onResult: (code, playerId, judgement) => dispatch({ type: "guess_result", code, playerId, judgement }),
+		onFailure: (code, playerId, consecutiveFailures) =>
+			dispatch({ type: "guess_failure", code, playerId, consecutiveFailures }),
+	});
+
+	function onText(ws: ServerWebSocket<ConnData>, raw: string) {
+		const parsed = parseClientMessage(raw);
+		if (!parsed.ok) return sendTo(ws, { type: "error", code: "invalid_message", message: parsed.error });
+		const msg: ClientMessage = parsed.value;
+		const connId = ws.data.connId;
+		switch (msg.type) {
+			case "create_room":
+				return dispatch({ type: "create_room", connId });
+			case "lookup_room":
+				return dispatch({ type: "lookup_room", connId, code: msg.code });
+			case "join":
+				return dispatch({ type: "join", connId, code: msg.code, name: msg.name, avatarId: msg.avatarId });
+			case "choose_avatar":
+				return dispatch({ type: "choose_avatar", connId, avatarId: msg.avatarId });
+			default:
+				// reconnect (#11) and start_round (#9) are not wired yet.
+				return sendTo(ws, { type: "error", code: "bad_state", message: `${msg.type} not supported yet` });
+		}
+	}
+
+	/** Player snapshot: forward to the room's Screen and queue a Jev guess. */
+	function onSnapshot(ws: ServerWebSocket<ConnData>, bytes: Uint8Array) {
+		const code = ws.data.room;
+		const role = code ? state.rooms[code]?.conns[ws.data.connId] : undefined;
+		if (!code || role?.kind !== "player")
+			return sendTo(ws, { type: "error", code: "bad_state", message: "snapshots need a joined Player" });
+		if (!isJpeg(bytes) || bytes.length > MAX_SNAPSHOT_BYTES)
+			return sendTo(ws, { type: "error", code: "invalid_message", message: "snapshot must be a JPEG ≤ 512 KB" });
+		const jpeg = new Uint8Array(bytes); // own copy; Bun may reuse the buffer
+		server.publish(screenTopic(code), encodeSnapshotFrame(role.playerId, jpeg));
+		scheduler.submit(code, role.playerId, jpeg);
+	}
+
+	async function serveStatic(pathname: string): Promise<Response> {
+		const safe = pathname.replace(/\.\.+/g, "");
+		const file = Bun.file(join(dist, safe === "/" ? "index.html" : safe));
+		if (safe !== "/" && (await file.exists())) return new Response(file);
+		const index = Bun.file(join(dist, "index.html")); // SPA fallback
+		if (await index.exists()) return new Response(index);
+		return new Response(PLACEHOLDER, { headers: { "content-type": "text/html; charset=utf-8" } });
+	}
+
+	const server: Server<ConnData> = Bun.serve<ConnData>({
+		port: opts.port,
+		fetch(req, srv) {
+			const url = new URL(req.url);
+			if (url.pathname === WS_PATH) {
+				if (srv.upgrade(req, { data: { connId: `c${++connSeq}`, room: null } })) return;
+				return new Response("Upgrade failed", { status: 400 });
+			}
+			if (url.pathname === "/health") return new Response("ok");
+			return serveStatic(url.pathname);
+		},
+		websocket: {
+			maxPayloadLength: MAX_SNAPSHOT_BYTES + 1024,
+			open(ws) {
+				sockets.set(ws.data.connId, ws);
+			},
+			message(ws, message) {
+				if (typeof message === "string") onText(ws, message);
+				else onSnapshot(ws, message);
+			},
+			close(ws) {
+				sockets.delete(ws.data.connId);
+				const code = ws.data.room;
+				const role = code ? state.rooms[code]?.conns[ws.data.connId] : undefined;
+				if (code && role?.kind === "player") scheduler.dropPending(code, role.playerId);
+				dispatch({ type: "disconnect", connId: ws.data.connId });
+			},
+		},
+	});
+
+	const tick = setInterval(() => dispatch({ type: "tick" }), opts.tickMs ?? 30_000);
+
+	return {
+		server,
+		/** Current engine state (read-only use). */
+		get state() {
+			return state;
+		},
+		stop() {
+			clearInterval(tick);
+			server.stop(true);
+		},
+	};
+}

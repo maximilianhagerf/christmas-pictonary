@@ -13,4 +13,43 @@ bun run check          # lint + typecheck + tests
 
 See `CLAUDE.md` for layout and conventions.
 
+## Deploy (Fly.io)
+
+Public URL: **https://christmas-pictionary-jev.fly.dev** (app `christmas-pictionary-jev`; not deployed yet, see below).
+
+Exactly 1 machine (room state lives in memory), `auto_stop_machines = false`. The API key is a Fly secret and never reaches the browser.
+
+```sh
+fly launch --no-deploy --copy-config        # first time only, keeps fly.toml
+fly secrets set TYPESAFE_API_KEY=...         # server-only Jev key
+fly deploy
+fly scale count 1                            # never more than one machine
+fly logs                                     # every Jev call is logged: {"jev":{room,playerId,status,latencyMs,tokens}}
+```
+
+Mock mode on Fly (Jev down, disclose it): `fly secrets set JEV_MOCK=1`.
+
+Check the image locally: `docker build -t xmas . && docker run --rm -e JEV_MOCK=1 -p 8080:8080 xmas`.
+
+## Local backup run
+
+If venue wifi or Fly fails, run the same build on a laptop:
+
+```sh
+bun install
+bun run build                                # client → client/dist
+TYPESAFE_API_KEY=... bun run start           # or JEV_MOCK=1 bun run start; serves :3000 (PORT to change)
+```
+
+Then expose it, either:
+
+- **Tunnel:** `cloudflared tunnel --url http://localhost:3000` → share the printed `https://*.trycloudflare.com` URL (websockets work through it).
+- **Hotspot:** put the laptop and phones on one phone hotspot, open `http://<laptop-ip>:3000` (`ipconfig getifaddr en0`). Plain HTTP is fine: no camera or secure-context APIs needed for drawing.
+
+## Server internals
+
+- `server/src/app.ts`: Bun.serve, static client + `/ws`. Topics: `room:<code>` (JSON to everyone), `screen:<code>` (snapshot frames to the Screen only).
+- `server/src/scheduler.ts`: Guess scheduler. Max one Jev call in flight per Player, latest pending snapshot wins, 4 s timeout then drop (no retry), 429/529 → room backs off 1 s, consecutive room failures reported to the engine (3 → outage).
+- `server/src/engine/`: pure room engine; `guess_result` / `guess_failure` events update the Player's guess (last good answer kept), cheater count and Jev stats.
+
 Branches (git-flow): `main` = production releases, `develop` = development.
