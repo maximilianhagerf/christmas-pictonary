@@ -3,6 +3,8 @@
  *
  * Topics: `room:<code>` = every connection in a room (JSON state/events),
  * `screen:<code>` = the room's Screen only (binary snapshot frames).
+ * The latest Snapshot per Player of the current round is kept so a reconnecting Screen gets every drawing back
+ * and a reconnecting Player gets their canvas back. `ping` is answered with `pong` here (no engine step).
  */
 import { join } from "node:path";
 import {
@@ -47,6 +49,8 @@ export function startServer(opts: AppOptions) {
 	let state: EngineState = initialState();
 	const sockets = new Map<string, ServerWebSocket<ConnData>>();
 	let connSeq = 0;
+	/** Room code → latest Snapshot per playerId for round `round`. */
+	const latest = new Map<string, { round: number; byPlayer: Map<string, Uint8Array> }>();
 
 	function sendTo(ws: ServerWebSocket<ConnData>, message: ServerMessage) {
 		ws.send(JSON.stringify(message));
@@ -56,9 +60,17 @@ export function startServer(opts: AppOptions) {
 	function dispatch(event: EngineEvent) {
 		const r = step(state, event, Date.now());
 		state = r.state;
-		// Subscribe sockets that just entered a room.
 		for (const [connId, ws] of sockets) {
 			const code = state.connRooms[connId];
+			// Detached by a newer connection for the same role (reconnect): drop the zombie socket.
+			if (!code && ws.data.room && !r.closedRooms.includes(ws.data.room)) {
+				ws.unsubscribe(roomTopic(ws.data.room));
+				ws.unsubscribe(screenTopic(ws.data.room));
+				ws.data.room = null;
+				ws.close(4000, "replaced");
+				continue;
+			}
+			// Subscribe sockets that just entered a room.
 			if (!code || ws.data.room === code) continue;
 			ws.data.room = code;
 			ws.subscribe(roomTopic(code));
@@ -72,6 +84,7 @@ export function startServer(opts: AppOptions) {
 		}
 		for (const code of r.closedRooms) {
 			scheduler.removeRoom(code);
+			latest.delete(code);
 			for (const ws of sockets.values()) {
 				if (ws.data.room !== code) continue;
 				ws.unsubscribe(roomTopic(code));
@@ -101,14 +114,30 @@ export function startServer(opts: AppOptions) {
 			case "lookup_room":
 				return dispatch({ type: "lookup_room", connId, code: msg.code });
 			case "join":
-				return dispatch({ type: "join", connId, code: msg.code, name: msg.name, avatarId: msg.avatarId });
+				dispatch({ type: "join", connId, code: msg.code, name: msg.name, avatarId: msg.avatarId });
+				return replaySnapshots(ws); // name take-over restores the canvas
 			case "choose_avatar":
 				return dispatch({ type: "choose_avatar", connId, avatarId: msg.avatarId });
+			case "reconnect":
+				dispatch({ type: "reconnect", connId, code: msg.code, token: msg.token });
+				return replaySnapshots(ws);
+			case "ping":
+				return sendTo(ws, { type: "pong" });
 			case "start_round":
 				return dispatch({ type: "start_round", connId });
-			default:
-				// reconnect (#11) is not wired yet.
-				return sendTo(ws, { type: "error", code: "bad_state", message: `${msg.type} not supported yet` });
+		}
+	}
+
+	/** After a (re)bind: Screen gets every Player's latest Snapshot, a drawing Player gets their own. */
+	function replaySnapshots(ws: ServerWebSocket<ConnData>) {
+		const code = ws.data.room;
+		const entry = code ? state.rooms[code] : undefined;
+		const role = entry?.conns[ws.data.connId];
+		const cached = code ? latest.get(code) : undefined;
+		if (!entry || !role || !cached || cached.round !== entry.room.round?.number) return;
+		for (const [playerId, jpeg] of cached.byPlayer) {
+			if (role.kind === "player" && (role.playerId !== playerId || entry.room.phase !== "round")) continue;
+			ws.send(encodeSnapshotFrame(playerId, jpeg));
 		}
 	}
 
@@ -124,6 +153,12 @@ export function startServer(opts: AppOptions) {
 		if (!isJpeg(bytes) || bytes.length > MAX_SNAPSHOT_BYTES)
 			return sendTo(ws, { type: "error", code: "invalid_message", message: "snapshot must be a JPEG ≤ 512 KB" });
 		const jpeg = new Uint8Array(bytes); // own copy; Bun may reuse the buffer
+		let cached = latest.get(code);
+		if (cached?.round !== room.round.number) {
+			cached = { round: room.round.number, byPlayer: new Map() };
+			latest.set(code, cached);
+		}
+		cached.byPlayer.set(role.playerId, jpeg);
 		server.publish(screenTopic(code), encodeSnapshotFrame(role.playerId, jpeg));
 		scheduler.submit(code, role.playerId, jpeg, room.round.number);
 	}

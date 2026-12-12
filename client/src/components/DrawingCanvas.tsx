@@ -3,6 +3,8 @@
  * Pointer events only (mouse, finger, stylus); `touch-action: none` stops page scroll/zoom while drawing.
  * Surface is filled white first so exported JPEGs have a white (not black) background.
  * On every pointer lift the surface is exported as a JPEG and handed to `onSnapshot`.
+ * Reconnect: `restore` (the server's copy of my latest Snapshot) is painted onto a still-blank canvas (page was
+ * reloaded); when `resync` changes and I have drawn, the current drawing is sent again (server may have missed it).
  */
 import { SNAPSHOT_SIZE } from "@xmas/shared";
 import { type PointerEvent, useCallback, useEffect, useRef } from "react";
@@ -40,14 +42,22 @@ export function canvasToJpeg(canvas: HTMLCanvasElement): Promise<Uint8Array<Arra
 /** Drawing surface. `onSnapshot` receives JPEG bytes after each stroke; `disabled` ignores input. */
 export function DrawingCanvas({
 	onSnapshot,
+	restore = null,
+	resync = 0,
 	disabled = false,
 	className = "",
 }: {
 	onSnapshot: (jpeg: Uint8Array<ArrayBuffer>) => void;
+	/** JPEG to paint if nothing was drawn here yet. */
+	restore?: Uint8Array | null;
+	/** Bump to resend the current drawing (if any). */
+	resync?: number;
 	disabled?: boolean;
 	className?: string;
 }) {
 	const canvasRef = useRef<HTMLCanvasElement | null>(null);
+	/** Something is on the canvas (drawn here or restored). */
+	const dirty = useRef(false);
 	const activePointer = useRef<number | null>(null);
 	const last = useRef<{ x: number; y: number } | null>(null);
 	const onSnapshotRef = useRef(onSnapshot);
@@ -57,6 +67,33 @@ export function DrawingCanvas({
 		const ctx = canvasRef.current?.getContext("2d");
 		if (ctx) clearWhite(ctx);
 	}, []);
+
+	useEffect(() => {
+		const canvas = canvasRef.current;
+		if (!restore || !canvas || dirty.current) return;
+		let live = true;
+		const blob = new Blob([new Uint8Array(restore)], { type: "image/jpeg" });
+		createImageBitmap(blob).then(
+			(img) => {
+				const ctx = canvas.getContext("2d");
+				if (!live || !ctx || dirty.current) return;
+				ctx.drawImage(img, 0, 0, SNAPSHOT_SIZE, SNAPSHOT_SIZE);
+				dirty.current = true;
+			},
+			() => {},
+		);
+		return () => {
+			live = false;
+		};
+	}, [restore]);
+
+	useEffect(() => {
+		const canvas = canvasRef.current;
+		if (resync === 0 || !canvas || !dirty.current) return;
+		canvasToJpeg(canvas).then((jpeg) => {
+			if (jpeg) onSnapshotRef.current(jpeg);
+		});
+	}, [resync]);
 
 	// iOS Safari: block gesture zoom + touch scroll that touch-action alone does not always stop.
 	useEffect(() => {
@@ -101,6 +138,7 @@ export function DrawingCanvas({
 		e.preventDefault();
 		e.currentTarget.setPointerCapture(e.pointerId);
 		activePointer.current = e.pointerId;
+		dirty.current = true;
 		const p = toSurface(e);
 		last.current = p;
 		segment(p, p); // dot on tap

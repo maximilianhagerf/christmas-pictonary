@@ -13,7 +13,7 @@ Hackathon multiplayer drawing game. Players draw a Christmas Word on phones; Jev
 ## Commands
 
 - `bun install`
-- `bun run dev` — Bun server on :3000 (watch) + Vite on :5173 (proxies `/ws` to :3000). Open :5173.
+- `bun run dev` — Bun server on :3000 (watch) + Vite on :5173 (proxies `/ws` to :3000). Open :5173. To test with real phones, open the Screen at `http://<LAN IP>:5173/screen` (`ipconfig getifaddr en0`), not localhost: the join QR uses the page origin.
 - `bun run build` — build client to `client/dist`; `bun run start` serves it on `$PORT` (default 3000).
 - `bun run check` — biome lint + `tsc` typecheck + `bun test`. Must pass before commit.
 - `bun run lint:fix` — biome autofix/format.

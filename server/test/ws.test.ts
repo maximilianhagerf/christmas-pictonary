@@ -107,3 +107,51 @@ test("snapshot from a socket that has not joined is rejected", async () => {
 	expect(err.code).toBe("bad_state");
 	c.ws.close();
 });
+
+test("ping is answered with pong", async () => {
+	const app = startServer({ port: 0, jev: createMockJev({ latencyMs: [0, 0] }) });
+	stop = app.stop;
+	const c = await connect(app.server.port as number);
+	c.ws.send(JSON.stringify({ type: "ping" }));
+	await c.next("pong");
+	c.ws.close();
+});
+
+test("dropped Screen and Player reconnect mid-round and get their Snapshots back", async () => {
+	const app = startServer({ port: 0, jev: createMockJev({ latencyMs: [0, 0] }) });
+	stop = app.stop;
+	const port = app.server.port as number;
+
+	const screen = await connect(port);
+	screen.ws.send(JSON.stringify({ type: "create_room" }));
+	const { code, token: hostToken } = await screen.next("room_created");
+	const p1 = await connect(port);
+	p1.ws.send(JSON.stringify({ type: "join", code, name: "Ann", avatarId: "a1" }));
+	const { playerId, token } = await p1.next("joined");
+	screen.ws.send(JSON.stringify({ type: "start_round" }));
+	while ((await p1.next("room_state")).room.phase !== "round");
+	p1.ws.send(jpeg);
+	await screen.nextFrame();
+
+	screen.ws.close();
+	p1.ws.close();
+
+	const p1b = await connect(port);
+	p1b.ws.send(JSON.stringify({ type: "reconnect", code, token }));
+	expect((await p1b.next("joined")).playerId).toBe(playerId);
+	const own = decodeSnapshotFrame(await p1b.nextFrame());
+	expect(own?.playerId).toBe(playerId);
+	expect([...(own?.jpeg ?? [])]).toEqual([...jpeg]);
+
+	const screenB = await connect(port);
+	screenB.ws.send(JSON.stringify({ type: "reconnect", code, token: hostToken }));
+	expect((await screenB.next("room_created")).code).toBe(code);
+	expect(decodeSnapshotFrame(await screenB.nextFrame())?.playerId).toBe(playerId);
+	const state = await screenB.next("room_state");
+	expect(state.room.phase).toBe("round");
+
+	// New snapshots reach the reconnected Screen.
+	p1b.ws.send(jpeg);
+	expect(decodeSnapshotFrame(await screenB.nextFrame())?.playerId).toBe(playerId);
+	for (const c of [screenB, p1b]) c.ws.close();
+});

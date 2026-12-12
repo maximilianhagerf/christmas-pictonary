@@ -16,8 +16,13 @@ export const ClientMessageSchema = type.or(
 	{ type: "'join'", code: RoomCodeSchema, name: PlayerNameSchema, avatarId: AvatarIdSchema },
 	/** Joined Player switches to a free avatar. Answer: `room_state`, or `error` (`avatar_taken`). */
 	{ type: "'choose_avatar'", avatarId: AvatarIdSchema },
-	/** Rejoin with session token from localStorage (Player or Screen). */
+	/**
+	 * Reconnect with the session token from localStorage (Player or Screen). Answer: `joined` (Player) or
+	 * `room_created` (Screen), then `room_state` and the latest Snapshot(s); or `error` (`session_expired`).
+	 */
 	{ type: "'reconnect'", code: RoomCodeSchema, token: "string" },
+	/** Heartbeat every few seconds. Answer: `pong`. No `pong` in time = dead socket, reconnect. */
+	{ type: "'ping'" },
 	/** Host only. */
 	{ type: "'start_round'" },
 );
@@ -26,15 +31,18 @@ export type ClientMessage = typeof ClientMessageSchema.infer;
 // ---------- server → client ----------
 
 export const ErrorCodeSchema = type(
-	"'room_not_found' | 'room_full' | 'avatar_taken' | 'invalid_message' | 'not_host' | 'bad_state' | 'session_expired'",
+	"'room_not_found' | 'room_full' | 'avatar_taken' | 'invalid_message' | 'not_host' | 'bad_state' | 'session_expired' | 'name_taken'",
 );
 export type ErrorCode = typeof ErrorCodeSchema.infer;
 
 export const ServerMessageSchema = type.or(
-	/** Sent to the Screen after `create_room`. Store `token` to reconnect as host. */
+	/** Sent to the Screen after `create_room` or a host `reconnect`. Store `token` to reconnect as host. */
 	{ type: "'room_created'", code: RoomCodeSchema, token: "string" },
 	{ type: "'room_info'", code: RoomCodeSchema, takenAvatarIds: AvatarIdSchema.array(), full: "boolean" },
-	/** Sent to a Player after `join`/`reconnect`. Store `token` in localStorage. */
+	/**
+	 * Sent to a Player after `join`/`reconnect`. Store `token` in localStorage. A `join` whose name matches a
+	 * disconnected Player takes that Player over (same id, score, Avatar).
+	 */
 	{ type: "'joined'", playerId: "string", token: "string" },
 	/** Full room state; sent on every change. */
 	{ type: "'room_state'", room: RoomSchema },
@@ -43,6 +51,8 @@ export const ServerMessageSchema = type.or(
 	/** Text detected in a Player's drawing: show the cheater flash. */
 	{ type: "'cheater'", playerId: "string" },
 	{ type: "'error'", code: ErrorCodeSchema, message: "string" },
+	/** Heartbeat answer to `ping`. */
+	{ type: "'pong'" },
 );
 export type ServerMessage = typeof ServerMessageSchema.infer;
 

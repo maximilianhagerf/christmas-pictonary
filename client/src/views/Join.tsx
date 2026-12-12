@@ -1,6 +1,7 @@
 import {
 	AVATAR_IDS,
 	type AvatarId,
+	decodeSnapshotFrame,
 	type ErrorCode,
 	MAX_PLAYERS,
 	NAME_MAX,
@@ -12,6 +13,7 @@ import {
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { AvatarPicker } from "../components/AvatarPicker";
+import { ConnectionOverlay, clearSession, readSession, type Session, saveSession } from "../components/Connection";
 import { PlayerStage } from "../components/PlayerStage";
 import { CheaterOverlay, OutageBanner, useCheaterFlash } from "../components/Round";
 import { navigate } from "../router";
@@ -36,6 +38,10 @@ function errorText(code: ErrorCode, roomCode: string, step: Step): string {
 			return step === "name" ? `Name must be 1–${NAME_MAX} characters.` : "That didn't go through. Try again.";
 		case "avatar_taken":
 			return "Someone grabbed that avatar first. Pick another one.";
+		case "name_taken":
+			return "Someone in this room already has that name. Pick another one.";
+		case "session_expired":
+			return "That game is over. Join with a room code.";
 		default:
 			return "Something went wrong. Try again.";
 	}
@@ -53,6 +59,9 @@ function nameError(name: string): string | null {
 
 /**
  * Player join flow: room code → name + avatar → joined (waiting in lobby).
+ * Reconnect: on every (re)connect a stored session for this Room (or any Room on plain `/join`) is resumed with
+ * `reconnect`, restoring the canvas from the Snapshot the server sends back; an expired session falls back to
+ * the normal flow. Joining with the name of a disconnected Player takes that Player over (server side).
  * `initialCode` comes from `/join/<CODE>` and is looked up as soon as the socket opens.
  * The first free avatar is preselected. If it was taken meanwhile (`avatar_taken`, followed by fresh
  * `room_info`), a Player who kept the default is retried silently with the next free one; a Player who
@@ -61,16 +70,25 @@ function nameError(name: string): string | null {
  * and a 🚫 CHEATER flash when Jev spots letters in my drawing.
  */
 export function Join({ initialCode }: { initialCode: string }) {
+	/** Session to resume: stored one, unless the URL names a different Room. */
+	const [resume] = useState<Session | null>(() => {
+		const s = readSession(PLAYER_SESSION_KEY);
+		return s && (initialCode === "" || initialCode === s.code) ? s : null;
+	});
 	const [step, setStep] = useState<Step>("code");
-	const [code, setCode] = useState(initialCode);
+	const [code, setCode] = useState(resume?.code ?? initialCode);
 	const [name, setName] = useState("");
 	const [error, setError] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
+	const [busy, setBusy] = useState(resume !== null);
 	const [taken, setTaken] = useState<readonly AvatarId[]>([]);
 	/** Avatar the Player tapped; null = go with the first free one. */
 	const [picked, setPicked] = useState<AvatarId | null>(null);
 	const [room, setRoom] = useState<Room | null>(null);
 	const [playerId, setPlayerId] = useState<string | null>(null);
+	/** Latest own Snapshot from the server after a Reconnect (restores a blank canvas). */
+	const [restore, setRestore] = useState<Uint8Array | null>(null);
+	/** Bumped on every `joined`: lets the canvas resend a drawing made while the server could not see it. */
+	const [joinCount, setJoinCount] = useState(0);
 	const { flashing, flash } = useCheaterFlash();
 	const cheating = playerId !== null && flashing.has(playerId);
 	const playerIdRef = useRef(playerId);
@@ -96,12 +114,22 @@ export function Join({ initialCode }: { initialCode: string }) {
 		return () => clearTimeout(t);
 	}, [step, error]);
 
-	const { send, sendBinary, status } = useGameSocket({
+	const { send, sendBinary, status, reconnect } = useGameSocket({
 		onOpen: (s) => {
-			if (step === "code" && RoomCodeSchema.allows(codeRef.current)) {
+			const session = readSession(PLAYER_SESSION_KEY);
+			if (session && (stepRef.current === "joined" || resume !== null)) {
+				setBusy(true);
+				s({ type: "reconnect", code: session.code, token: session.token });
+				return;
+			}
+			if (stepRef.current === "code" && RoomCodeSchema.allows(codeRef.current)) {
 				setBusy(true);
 				s({ type: "lookup_room", code: codeRef.current });
 			}
+		},
+		onBinary: (data) => {
+			const frame = decodeSnapshotFrame(data);
+			if (frame && frame.playerId === playerIdRef.current) setRestore(new Uint8Array(frame.jpeg));
 		},
 		onMessage: (msg) => {
 			setBusy(false);
@@ -127,10 +155,9 @@ export function Join({ initialCode }: { initialCode: string }) {
 				}
 				case "joined":
 					setPlayerId(msg.playerId);
-					localStorage.setItem(
-						PLAYER_SESSION_KEY,
-						JSON.stringify({ code: codeRef.current, token: msg.token, playerId: msg.playerId }),
-					);
+					playerIdRef.current = msg.playerId;
+					saveSession(PLAYER_SESSION_KEY, { code: codeRef.current, token: msg.token, playerId: msg.playerId });
+					setJoinCount((n) => n + 1);
 					setStep("joined");
 					setError(null);
 					break;
@@ -141,6 +168,18 @@ export function Join({ initialCode }: { initialCode: string }) {
 					if (msg.playerId === playerIdRef.current) flash(msg.playerId);
 					break;
 				case "error":
+					if (msg.code === "session_expired") {
+						clearSession(PLAYER_SESSION_KEY);
+						setPlayerId(null);
+						setRoom(null);
+						setStep("code");
+						if (stepRef.current !== "joined" && RoomCodeSchema.allows(codeRef.current)) {
+							// Stale session for a Room that may still exist under a new code: just look the code up.
+							setBusy(true);
+							send({ type: "lookup_room", code: codeRef.current });
+							break;
+						}
+					}
 					if (msg.code === "avatar_taken" && stepRef.current === "name") {
 						if (pickedRef.current === null) {
 							// Kept the default: fresh room_info follows, retry with the next free avatar.
@@ -187,6 +226,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 
 	const me = room?.players.find((p) => p.id === playerId);
 	const offline = status !== "open";
+	const overlay = <ConnectionOverlay status={status} onReconnect={reconnect} variant="phone" />;
 
 	if (step === "joined") {
 		const col = "w-full max-w-[min(100%,70dvh)]";
@@ -198,17 +238,14 @@ export function Join({ initialCode }: { initialCode: string }) {
 					{me && <span className="text-sm font-bold text-yellow-300">{me.score} pts</span>}
 					<span className="font-mono text-sm opacity-70">{code}</span>
 				</header>
-				{offline && (
-					<p className="text-center text-sm bg-yellow-600 rounded-lg px-3 py-1">
-						{status === "connecting" ? "Connecting…" : "Disconnected. Reload to retry."}
-					</p>
-				)}
 				<OutageBanner show={!!room?.outage && room.phase === "round"} className={`${col} text-lg py-2`} />
 				<PlayerStage
 					room={room}
 					me={me}
 					offline={offline}
 					onSnapshot={sendBinary}
+					restore={restore}
+					resync={joinCount}
 					onChooseAvatar={(avatarId) => send({ type: "choose_avatar", avatarId })}
 					className={col}
 				/>
@@ -218,6 +255,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 					</p>
 				)}
 				<CheaterOverlay names={cheating ? ["That's you!"] : []} big={false} />
+				{overlay}
 			</main>
 		);
 	}
@@ -230,13 +268,9 @@ export function Join({ initialCode }: { initialCode: string }) {
 				</button>
 				<h1 className="text-3xl font-black text-center">🎄 Join the game</h1>
 
-				{offline && (
-					<p className="text-center text-sm bg-yellow-600 rounded-lg px-3 py-2">
-						{status === "connecting" ? "Connecting…" : "Disconnected. Reload to retry."}
-					</p>
-				)}
+				{step === "code" && busy && resume && <p className="text-center text-xl animate-pulse">Rejoining…</p>}
 
-				{step === "code" && (
+				{step === "code" && !(busy && resume) && (
 					<form onSubmit={submitCode} className="flex flex-col gap-4">
 						<label htmlFor="code" className="text-lg font-semibold text-center">
 							Room code
@@ -328,6 +362,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 					</p>
 				)}
 			</div>
+			{overlay}
 		</main>
 	);
 }

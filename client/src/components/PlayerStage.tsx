@@ -1,7 +1,7 @@
 /**
  * Main area of the Player device once joined, by room phase:
  * - lobby: waiting for the host to start; tap an avatar to switch to it.
- * - round (drawing): Word, countdown, canvas (fresh per round), Jev's guess for my drawing.
+ * - round (drawing): Word + countdown, canvas (fresh per round, restored after a Reconnect), Jev's guess.
  * - round (late joiner, `waiting`): watcher state until the next round.
  * - round (ended): canvas frozen, who won / "Jev wins 🎄".
  * - results: my placement + points, waiting for the next round.
@@ -35,6 +35,8 @@ export function PlayerStage({
 	me,
 	offline,
 	onSnapshot,
+	restore,
+	resync,
 	onChooseAvatar,
 	className = "",
 }: {
@@ -42,6 +44,10 @@ export function PlayerStage({
 	me: Player | undefined;
 	offline: boolean;
 	onSnapshot: (jpeg: Uint8Array<ArrayBuffer>) => void;
+	/** See `DrawingCanvas`. */
+	restore: Uint8Array | null;
+	/** See `DrawingCanvas`. */
+	resync: number;
 	onChooseAvatar: (id: AvatarId) => void;
 	className?: string;
 }) {
@@ -64,16 +70,19 @@ export function PlayerStage({
 		return (
 			<>
 				<div className={`${className} flex items-center justify-between gap-3`}>
-					<div className="min-w-0">
-						<p className="text-xs uppercase tracking-wide opacity-70">
-							Round {round.number}/{room.totalRounds} · draw a
-						</p>
-						<p className="text-3xl font-black text-yellow-300 leading-tight truncate">{wordLabel(round.wordId)}</p>
-					</div>
+					<p className="text-3xl font-black text-yellow-300 leading-tight truncate min-w-0">
+						{wordLabel(round.wordId)}
+					</p>
 					<Countdown round={round} className="text-4xl" />
 				</div>
 				<div className={className}>
-					<DrawingCanvas key={round.number} onSnapshot={onSnapshot} disabled={offline || ended} />
+					<DrawingCanvas
+						key={round.number}
+						onSnapshot={onSnapshot}
+						restore={restore}
+						resync={resync}
+						disabled={offline || ended}
+					/>
 				</div>
 				<p className={`${className} text-2xl text-center bg-white/10 rounded-xl px-4 py-2`}>
 					{ended ? (

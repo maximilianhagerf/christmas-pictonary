@@ -24,3 +24,7 @@ export const FESTIVE_MAX = 4;
 export const OUTAGE_FAILURES = 3;
 /** Websocket path. */
 export const WS_PATH = "/ws";
+/** Client sends `ping` this often while connected. */
+export const PING_INTERVAL_MS = 10_000;
+/** No `pong` (or any message) within this long after a `ping` = dead socket: close and reconnect. */
+export const PONG_TIMEOUT_MS = 5_000;

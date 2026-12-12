@@ -4,6 +4,7 @@
  * - Player → server: the frame is the raw 512×512 JPEG bytes, nothing else.
  *   The server knows the sender from the socket.
  * - Server → Screen: `[1 byte: n = playerId byte length][n bytes: UTF-8 playerId][JPEG bytes]`.
+ *   Same frame to a Player after `reconnect`: their own latest Snapshot, to restore the canvas.
  *
  * JSON control messages are always text frames; binary frames are always snapshots.
  */

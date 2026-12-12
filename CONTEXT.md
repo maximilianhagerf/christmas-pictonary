@@ -12,6 +12,10 @@ _Avoid_: host view, big screen, TV
 A person drawing on a phone in a Room, identified by name and Avatar.
 _Avoid_: user, participant
 
+**Reconnect**:
+A dropped Player or Screen coming back as the same identity in the same Room; a Player keeps name, Avatar, score and canvas, and is never removed while the Room lives. A Player who lost their session reconnects by joining with the same name as a disconnected Player.
+_Avoid_: rejoin (that is a new Player joining)
+
 **Room**:
 One game session with a 4-letter code, one Screen and up to 10 Players.
 _Avoid_: lobby, game

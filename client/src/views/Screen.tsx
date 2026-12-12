@@ -1,8 +1,9 @@
 import { MAX_PLAYERS, type Room } from "@xmas/shared";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { CanvasGrid, useSnapshots } from "../components/CanvasGrid";
-import { JoinQr } from "../components/JoinQr";
+import { ConnectionOverlay, clearSession, readSession, saveSession } from "../components/Connection";
+import { JoinQr, QrIcon, QrModal } from "../components/JoinQr";
 import {
 	CheaterOverlay,
 	Countdown,
@@ -14,7 +15,7 @@ import {
 	useCheaterFlash,
 } from "../components/Round";
 import { wordLabel } from "../format";
-import { type SocketStatus, useGameSocket } from "../ws";
+import { useGameSocket } from "../ws";
 
 /** localStorage key holding the host session (`{ code, token }`) for later reconnect. */
 export const SCREEN_SESSION_KEY = "xmas.screen";
@@ -33,24 +34,17 @@ function HostButton({ onClick, disabled, children }: { onClick: () => void; disa
 	);
 }
 
-/** "Connecting…" / "Disconnected" pill, hidden while open. */
-function StatusPill({ status }: { status: SocketStatus }) {
-	if (status === "open") return null;
-	return (
-		<span className="text-[1.4vw] font-bold bg-red-700 rounded-full px-[1.2vw] py-[0.4vw]">
-			{status === "connecting" ? "Connecting…" : "Disconnected"}
-		</span>
-	);
-}
-
 /**
- * Screen view (projector, host). Creates a room on connect, shows a join QR + the code huge and the live lobby.
+ * Screen view (projector, host). On every (re)connect it Reconnects to its stored Room, or creates a new one
+ * if there is none or it expired; a refresh keeps the game. **New game** (lobby / final) starts a fresh Room.
  * Large type throughout so it reads from the back of the room. Phases:
  * - lobby: QR (`/join/<CODE>`) + code + players + **Start round**.
- * - round: slim header (Word, countdown, join code) and every Player's live canvas filling the rest of the
+ * - round: Word in the top-left corner, countdown top-right, every Player's live canvas filling the rest of the
  *   screen (no scrolling), outage banner, 🚫 CHEATER flashes; when the round ends: winner or "Jev wins 🎄".
- * - results: podium for the round, total-score leaderboard in the corner, **Next round**.
+ * - results: podium for the round, total-score leaderboard in the corner, QR button (modal) so people can
+ *   (re)join, **Next round**.
  * - final: final standings.
+ * While the socket is down a corner card offers **Reconnect now**.
  */
 export function Screen() {
 	const [code, setCode] = useState<string | null>(null);
@@ -59,14 +53,26 @@ export function Screen() {
 	const { snapshots, onBinary, clear } = useSnapshots();
 	const { flashing, flash } = useCheaterFlash();
 	const roundNumber = useRef<number | null>(null);
+	const [qrOpen, setQrOpen] = useState(false);
+	const closeQr = useCallback(() => setQrOpen(false), []);
 
-	const { send, status } = useGameSocket({
-		onOpen: (s) => s({ type: "create_room" }),
+	const { send, status, reconnect } = useGameSocket({
+		onOpen: (s) => {
+			const session = readSession(SCREEN_SESSION_KEY);
+			s(session ? { type: "reconnect", code: session.code, token: session.token } : { type: "create_room" });
+		},
 		onBinary,
 		onMessage: (msg) => {
 			if (msg.type === "room_created") {
 				setCode(msg.code);
-				localStorage.setItem(SCREEN_SESSION_KEY, JSON.stringify({ code: msg.code, token: msg.token }));
+				saveSession(SCREEN_SESSION_KEY, { code: msg.code, token: msg.token });
+			} else if (msg.type === "error" && msg.code === "session_expired") {
+				// Stored Room is gone (server restart / idle cleanup): start a fresh one.
+				clearSession(SCREEN_SESSION_KEY);
+				setRoom(null);
+				clear();
+				roundNumber.current = null;
+				send({ type: "create_room" });
 			} else if (msg.type === "room_state") {
 				setRoom(msg.room);
 				setCode(msg.room.code);
@@ -79,18 +85,29 @@ export function Screen() {
 		},
 	});
 
-	// New round: drop last round's drawings (kept until now so results can show them).
-	const currentRound = room?.phase === "round" ? (room.round?.number ?? null) : null;
+	// New round: drop last round's drawings (kept until now so results can show them). The first round seen after
+	// mount never clears: a reconnecting Screen gets the replayed Snapshots before its first room_state.
+	const currentRound = room?.round?.number ?? null;
 	useEffect(() => {
-		if (currentRound !== null && currentRound !== roundNumber.current) {
-			roundNumber.current = currentRound;
-			clear();
-		}
+		if (currentRound === null || currentRound === roundNumber.current) return;
+		if (roundNumber.current !== null) clear();
+		roundNumber.current = currentRound;
 	}, [currentRound, clear]);
+
+	// QR modal is for between Rounds only.
+	useEffect(() => {
+		if (room?.phase !== "results") setQrOpen(false);
+	}, [room?.phase]);
 
 	const players = room?.players ?? [];
 	const joinUrl = `${location.host}/join`;
 	const startRound = () => send({ type: "start_round" });
+	/** Leave this Room for good and open a fresh one. */
+	const newGame = () => {
+		clearSession(SCREEN_SESSION_KEY);
+		location.reload();
+	};
+	const overlay = <ConnectionOverlay status={status} onReconnect={reconnect} variant="screen" />;
 	const cheaterNames = players.filter((p) => flashing.has(p.id)).map((p) => p.name);
 	const errorBar = error && (
 		<p className="text-[1.4vw] font-bold bg-red-700 rounded-2xl px-[2vw] py-[0.5vw] shrink-0">{error}</p>
@@ -102,19 +119,8 @@ export function Screen() {
 		return (
 			<main className="h-dvh overflow-hidden bg-green-950 text-white px-[1.2vw] py-[0.8vw] flex flex-col gap-[0.6vw]">
 				<header className="flex items-center justify-between gap-[2vw] shrink-0">
-					<div className="flex items-baseline gap-[1vw] min-w-0">
-						<span className="text-[1.2vw] opacity-70 whitespace-nowrap">
-							Round {round.number}/{room.totalRounds} · draw a
-						</span>
-						<h1 className="text-[3vw] font-black text-yellow-300 leading-none truncate">{wordLabel(round.wordId)}</h1>
-					</div>
+					<h1 className="text-[3vw] font-black text-yellow-300 leading-none truncate">{wordLabel(round.wordId)}</h1>
 					<Countdown round={round} className="text-[3.6vw] leading-none" />
-					<div className="flex items-center gap-[1vw] text-[1.2vw] opacity-80 whitespace-nowrap">
-						<StatusPill status={status} />
-						<span>
-							{joinUrl} · <span className="font-mono font-black text-yellow-300">{code}</span>
-						</span>
-					</div>
 				</header>
 				<OutageBanner show={room.outage} className="text-[1.8vw] py-[0.4vw] shrink-0" />
 				{errorBar}
@@ -123,6 +129,7 @@ export function Screen() {
 				</section>
 				{round.status === "ended" && <RoundEndOverlay round={round} players={players} snapshots={snapshots} />}
 				<CheaterOverlay names={cheaterNames} />
+				{overlay}
 			</main>
 		);
 	}
@@ -133,13 +140,32 @@ export function Screen() {
 			<main className="relative min-h-dvh bg-green-950 text-white p-[1.2vw] flex flex-col items-center gap-[1vw]">
 				<header className="w-full flex items-center justify-between">
 					<h1 className="text-[1.8vw] font-black">🎄 Christmas Pictionary</h1>
-					<StatusPill status={status} />
+					{room.phase === "results" && code && (
+						<button
+							type="button"
+							onClick={() => setQrOpen(true)}
+							aria-label="Show join QR code"
+							title="Show join QR code"
+							className="rounded-[1vw] bg-white/10 hover:bg-white/20 p-[0.7vw]"
+						>
+							<QrIcon className="w-[2.4vw] h-[2.4vw]" />
+						</button>
+					)}
+					{room.phase === "final" && (
+						<button
+							type="button"
+							onClick={newGame}
+							className="rounded-[1vw] bg-white/10 hover:bg-white/20 px-[1.2vw] py-[0.5vw] text-[1.4vw] font-bold"
+						>
+							New game
+						</button>
+					)}
 				</header>
 				{room.phase === "results" && (
 					<ScoreBoard
 						players={players}
 						result={room.lastResult}
-						className="absolute right-[1.5vw] top-[5vw] w-[17vw]"
+						className="absolute right-[1.5vw] top-[5.5vw] w-[17vw]"
 					/>
 				)}
 				{errorBar}
@@ -162,6 +188,8 @@ export function Screen() {
 						</>
 					)
 				)}
+				{qrOpen && code && <QrModal url={`${location.origin}/join/${code}`} code={code} onClose={closeQr} />}
+				{overlay}
 			</main>
 		);
 	}
@@ -172,7 +200,9 @@ export function Screen() {
 			<header className="flex items-center justify-between">
 				<h1 className="text-[3vw] font-black">🎄 Christmas Pictionary</h1>
 				<div className="flex items-center gap-[2vw]">
-					<StatusPill status={status} />
+					<button type="button" onClick={newGame} className="text-[1.4vw] opacity-70 hover:opacity-100 underline">
+						New game
+					</button>
 					<HostButton onClick={startRound} disabled={!canStart}>
 						Start round ▶
 					</HostButton>
@@ -215,6 +245,7 @@ export function Screen() {
 					)}
 				</div>
 			</section>
+			{overlay}
 		</main>
 	);
 }

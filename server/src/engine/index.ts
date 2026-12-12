@@ -4,7 +4,9 @@
  * The websocket layer gives every socket a `connId`, turns inbound frames into `EngineEvent`s,
  * and delivers each `Outbound` either to one connection or to every connection in a room.
  * Round loop: host `start_round` → drawing (60 s, paused during outage) → ended on first win or timeout
- * → after ROUND_END_MS `results` (or `final` after the last round). Reconnect (#11) is still to come.
+ * → after ROUND_END_MS `results` (or `final` after the last round).
+ * Reconnect: a session token (or, for a Player who lost it, joining with a disconnected Player's name)
+ * re-binds a new connection to the same host / Player. Players are never removed while the room lives.
  * Guesses are tagged with the round they were drawn in; a late answer for an earlier round only updates stats.
  */
 import {
@@ -79,6 +81,8 @@ export type EngineEvent =
 	| { type: "lookup_room"; connId: string; code: string }
 	| { type: "join"; connId: string; code: string; name: string; avatarId: string }
 	| { type: "choose_avatar"; connId: string; avatarId: string }
+	/** Re-bind a new connection to the host / Player owning `token` in room `code`. */
+	| { type: "reconnect"; connId: string; code: string; token: string }
 	| { type: "disconnect"; connId: string }
 	/** Host: start the next round (from lobby or results). */
 	| { type: "start_round"; connId: string }
@@ -125,6 +129,9 @@ export function step(state: EngineState, event: EngineEvent, now: number, rng: R
 			break;
 		case "choose_avatar":
 			chooseAvatar(ctx, event.connId, event.avatarId);
+			break;
+		case "reconnect":
+			reconnect(ctx, event);
 			break;
 		case "disconnect":
 			disconnect(ctx, event.connId);
@@ -267,6 +274,9 @@ function join(ctx: Ctx, ev: Extract<EngineEvent, { type: "join" }>) {
 	const name = ev.name.trim();
 	if (!PlayerNameSchema.allows(name))
 		return ctx.error(connId, "invalid_message", `name must be 1–${NAME_MAX} characters`);
+	const same = existing.room.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
+	if (same?.connected) return ctx.error(connId, "name_taken", "name already taken");
+	if (same) return takeOver(ctx, connId, code, same.id);
 	if (!isAvatarId(ev.avatarId)) return ctx.error(connId, "invalid_message", "unknown avatar");
 	if (existing.room.players.length >= MAX_PLAYERS) return ctx.error(connId, "room_full", "room is full");
 	if (takenAvatars(existing.room).includes(ev.avatarId)) {
@@ -312,6 +322,50 @@ function chooseAvatar(ctx: Ctx, connId: string, avatarId: string) {
 	const player = entry?.room.players.find((p) => p.id === role.playerId);
 	if (!entry || !player) return;
 	player.avatarId = avatarId;
+	ctx.broadcast(entry);
+}
+
+/** Bind `connId` to an existing Player with a fresh token (lost session, joined again by name). */
+function takeOver(ctx: Ctx, connId: string, code: string, playerId: string) {
+	const entry = ctx.edit(code);
+	if (!entry) return;
+	const token = ctx.token();
+	entry.sessions[token] = { kind: "player", playerId };
+	bind(ctx, entry, connId, { kind: "player", playerId }, token);
+}
+
+/** Reconnect with a stored session token. Unknown room / token → `session_expired` (client falls back). */
+function reconnect(ctx: Ctx, ev: Extract<EngineEvent, { type: "reconnect" }>) {
+	const { connId, token } = ev;
+	if (ctx.state.connRooms[connId]) return ctx.error(connId, "bad_state", "already in a room");
+	const code = ev.code.toUpperCase();
+	const role = ctx.state.rooms[code]?.sessions[token];
+	if (!role) return ctx.error(connId, "session_expired", "session expired");
+	const entry = ctx.edit(code);
+	if (entry) bind(ctx, entry, connId, role, token);
+}
+
+/**
+ * Attach a connection to a host / Player role. Any older connection still bound to the same role
+ * (a zombie socket) is detached first. Sends `room_created` (host) or `joined` (Player), then room state.
+ */
+function bind(ctx: Ctx, entry: RoomEntry, connId: string, role: Role, token: string) {
+	const code = entry.room.code;
+	for (const [other, r] of Object.entries(entry.conns)) {
+		const same =
+			r.kind === role.kind && (r.kind === "host" || (role.kind === "player" && r.playerId === role.playerId));
+		if (!same) continue;
+		delete entry.conns[other];
+		delete ctx.state.connRooms[other];
+	}
+	entry.conns[connId] = role;
+	ctx.state.connRooms[connId] = code;
+	if (role.kind === "host") ctx.send(connId, { type: "room_created", code, token });
+	else {
+		const player = entry.room.players.find((p) => p.id === role.playerId);
+		if (player) player.connected = true;
+		ctx.send(connId, { type: "joined", playerId: role.playerId, token });
+	}
 	ctx.broadcast(entry);
 }
 
