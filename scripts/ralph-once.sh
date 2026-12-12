@@ -71,12 +71,17 @@ fi
 
 echo "→ Working on issue #$ISSUE_NUMBER: $ISSUE_TITLE  [runner: $RUNNER${LANE:+, lane: $LANE}]"
 DELEGATE_CMD="$(ralph_delegate_cmd "$RUNNER")"
+# Built outside the heredoc: bash 3.2 (macOS) can't parse quotes inside ${var:+...} there.
+LANE_NOTE=""
+if [ -n "$LANE" ]; then
+	LANE_NOTE="You are the **${LANE}** lane. Another agent works the other lane in parallel in a separate worktree. Do not edit files owned by the other lane beyond what this issue requires. Changes to the shared contract module belong to the server lane unless this issue says otherwise."
+fi
 
-PROMPT="$(
-	cat <<PROMPT
+# read -d '' instead of "$(cat <<…)": bash 3.2 (macOS) misparses quotes in a heredoc inside $( ).
+IFS= read -r -d '' PROMPT <<PROMPT || true
 You are working on the ${APP_NAME} codebase (hackathon, tight time box). Implement the following GitHub issue fully.
 Parent PRD: issue #${PRD_ISSUE} (read it with \`gh issue view ${PRD_ISSUE} --repo ${REPO}\` when you need context).
-${LANE:+You are the **${LANE}** lane. Another agent works the other lane in parallel in a separate worktree. Do not edit the other lane's files beyond what this issue requires. Changes to the shared contract module belong to the server lane unless this issue says otherwise.}
+${LANE_NOTE}
 
 ## Issue #${ISSUE_NUMBER}: ${ISSUE_TITLE}
 
@@ -107,7 +112,6 @@ Use this for focused, parallelisable work: generating a component, writing a sch
 
 ONLY IMPLEMENT THIS ONE ISSUE. Do not start on any other issues.
 PROMPT
-)"
 
 ralph_run "$RUNNER" "ralph #${ISSUE_NUMBER}" "$PROMPT"
 
