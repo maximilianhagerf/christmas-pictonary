@@ -3,20 +3,16 @@
  * - `useCountdown` / `Countdown`: seconds left in the round (frozen while the Jev outage pauses the timer).
  * - `useCheaterFlash`: short-lived set of playerIds to flash 🚫 CHEATER for.
  * - `OutageBanner`, `CheaterOverlay`, `FestiveScore`, `RoundEndOverlay`.
- * - `ResultsView` (per-round podium) and `FinalStandings` (after the last round), sized for a projector.
+ * - `ResultsView` (per-round podium), `ScoreBoard` (total scores, corner panel between rounds) and
+ *   `FinalStandings` (after the last round), sized for a projector.
  */
-import { FESTIVE_MAX, getWord, type Player, type Room, type Round, type RoundResult } from "@xmas/shared";
+import { FESTIVE_MAX, type Player, type Room, type Round, type RoundResult } from "@xmas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { pct, wordLabel } from "../format";
 import { Avatar } from "./Avatar";
-import { pct } from "./GuessLabel";
 
 /** How long a cheater flash stays up. */
 export const CHEATER_FLASH_MS = 2500;
-
-/** Display label for a word id. */
-export function wordLabel(id: string): string {
-	return getWord(id)?.label ?? id;
-}
 
 /** Milliseconds left in a round: frozen at `pausedRemainingMs` during an outage, else `endsAt - now`. */
 export function remainingMs(round: Round, now: number): number {
@@ -142,7 +138,7 @@ export function RoundEndOverlay({
 			{winner ? (
 				<div className="flex flex-col items-center gap-[1.5vw]">
 					<p className="text-[3vw] font-black text-yellow-300 animate-bounce">🎉 Jev got it! 🎉</p>
-					<div className="w-[38vw] max-w-[70vh] aspect-square bg-white rounded-[2vw] overflow-hidden shadow-2xl ring-[0.6vw] ring-yellow-300">
+					<div className="w-[38vw] max-w-[58vh] aspect-square bg-white rounded-[2vw] overflow-hidden shadow-2xl ring-[0.6vw] ring-yellow-300">
 						{src ? (
 							<img src={src} alt={`${winner.name}'s winning drawing`} className="w-full h-full object-contain" />
 						) : (
@@ -170,9 +166,9 @@ export function RoundEndOverlay({
 }
 
 const PLACE_STYLE = {
-	1: { medal: "🥇", ring: "ring-yellow-300", order: "order-2", size: "w-[24vw]" },
-	2: { medal: "🥈", ring: "ring-gray-300", order: "order-1", size: "w-[19vw]" },
-	3: { medal: "🥉", ring: "ring-amber-600", order: "order-3", size: "w-[19vw]" },
+	1: { medal: "🥇", ring: "ring-yellow-300", order: "order-2", size: "w-[min(18vw,30vh)]" },
+	2: { medal: "🥈", ring: "ring-gray-300", order: "order-1", size: "w-[min(14vw,24vh)]" },
+	3: { medal: "🥉", ring: "ring-amber-600", order: "order-3", size: "w-[min(14vw,24vh)]" },
 } as const;
 
 /** Per-round results for the Screen: podium (1st/2nd/3rd) with drawings, peak probability, festive, cheaters, points. */
@@ -192,12 +188,12 @@ export function ResultsView({
 		.filter(([, n]) => n > 0)
 		.sort((a, b) => b[1] - a[1]);
 	return (
-		<div className="flex flex-col items-center gap-[2vw] w-full">
+		<div className="flex flex-col items-center gap-[1.2vw] w-full">
 			<div className="text-center">
 				<p className="text-[2vw] opacity-80">
 					Round {result.number} of {totalRounds} · the word was
 				</p>
-				<p className="text-[5vw] font-black text-yellow-300 leading-tight">{wordLabel(result.wordId)}</p>
+				<p className="text-[3.6vw] font-black text-yellow-300 leading-tight">{wordLabel(result.wordId)}</p>
 				{result.jevWins && <p className="text-[2.6vw] font-black">Jev wins this one 🎄</p>}
 			</div>
 			{result.placements.length === 0 ? (
@@ -210,7 +206,7 @@ export function ResultsView({
 						const src = snapshots[pl.playerId];
 						return (
 							<li key={pl.playerId} className={`${st.order} ${st.size} flex flex-col items-center gap-[0.8vw]`}>
-								<span className="text-[4vw] leading-none">{st.medal}</span>
+								<span className="text-[3vw] leading-none">{st.medal}</span>
 								<div
 									className={`w-full aspect-square bg-white rounded-[1.2vw] overflow-hidden ring-[0.4vw] ${st.ring} shadow-2xl grid place-items-center`}
 								>
@@ -251,6 +247,35 @@ export function ResultsView({
 /** Players sorted by total score (desc), name as tie-break. */
 export function standings(players: readonly Player[]): Player[] {
 	return [...players].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+}
+
+/** Compact total-score table for a corner of the Screen between rounds. Shows this round's points as `+n`. */
+export function ScoreBoard({
+	players,
+	result,
+	className = "",
+}: {
+	players: readonly Player[];
+	result: RoundResult | null;
+	className?: string;
+}) {
+	const gained = new Map(result?.placements.map((pl) => [pl.playerId, pl.points]));
+	return (
+		<aside className={`bg-white/10 rounded-[1vw] p-[0.8vw] flex flex-col gap-[0.4vw] ${className}`}>
+			<h2 className="text-[1.3vw] font-bold opacity-80">Leaderboard</h2>
+			<ol className="flex flex-col gap-[0.3vw]">
+				{standings(players).map((p, i) => (
+					<li key={p.id} className="flex items-center gap-[0.5vw] text-[1.2vw]">
+						<span className="font-black w-[1.6vw] text-right">{i + 1}</span>
+						<Avatar id={p.avatarId} size={24} />
+						<span className="font-bold truncate flex-1">{p.name}</span>
+						{gained.get(p.id) ? <span className="text-green-300 text-[1vw]">+{gained.get(p.id)}</span> : null}
+						<span className="font-black text-yellow-300 tabular-nums">{p.score}</span>
+					</li>
+				))}
+			</ol>
+		</aside>
+	);
 }
 
 /** Final standings after the last round: top 3 big, everyone else below. */

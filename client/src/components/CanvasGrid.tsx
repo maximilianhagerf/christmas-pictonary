@@ -1,13 +1,13 @@
 /**
- * Screen-side drawing grid + leaderboard.
+ * Screen-side live drawing grid.
  * - `useSnapshots`: keeps the latest snapshot per Player as an object URL (revokes old ones).
- * - `CanvasGrid`: up to 10 tiles (latest snapshot each), labelled with avatar, name, Jev top guess + probability.
- * - `Leaderboard`: Players sorted by probability of the correct Word (top probability outside rounds).
+ * - `bestGrid`: columns/rows that make square tiles as big as possible in the available box.
+ * - `CanvasGrid`: every Player's latest drawing at once, no scrolling; name + Jev's guess overlaid on the tile.
  */
-import { decodeSnapshotFrame, type Guess, MAX_PLAYERS, type Player } from "@xmas/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { decodeSnapshotFrame, type Player } from "@xmas/shared";
+import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "./Avatar";
-import { GuessLabel, pct } from "./GuessLabel";
+import { GuessLabel } from "./GuessLabel";
 
 /** Latest snapshot object URL per playerId, a handler for Screen binary frames, and `clear` (new round). */
 export function useSnapshots(): {
@@ -44,88 +44,101 @@ export function useSnapshots(): {
 	return { snapshots, onBinary, clear };
 }
 
-/** Score used for ordering: correct-Word probability during a round, else top probability (placeholder). */
-function rankScore(guess: Guess | null | undefined, hasRound: boolean): number {
-	if (!guess) return -1;
-	return hasRound ? guess.correctProbability : guess.topProbability;
+/**
+ * Pick the column count that gives the largest square tile for `n` tiles in a `width`×`height` box.
+ * On a 16:9 screen: 2 → side by side (½ each), 3 → three across, 4 → 2×2, 5–6 → 3×2, 7–8 → 4×2, 10 → 5×2.
+ * Ties go to fewer columns (squarer layout).
+ */
+export function bestGrid(n: number, width: number, height: number, gap: number): { cols: number; size: number } {
+	let best = { cols: 1, size: 0 };
+	for (let cols = 1; cols <= Math.max(1, n); cols++) {
+		const rows = Math.ceil(n / cols);
+		const size = Math.floor(Math.min((width - gap * (cols - 1)) / cols, (height - gap * (rows - 1)) / rows));
+		if (size > best.size) best = { cols, size };
+	}
+	return best;
 }
 
-/** Grid of up to 10 Player canvases with guess labels. */
+/** Size of an element, updated on resize. */
+function useBoxSize<T extends HTMLElement>(): [RefObject<T | null>, { width: number; height: number }] {
+	const ref = useRef<T | null>(null);
+	const [box, setBox] = useState({ width: 0, height: 0 });
+	useEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		const ro = new ResizeObserver(([entry]) => {
+			if (entry) setBox({ width: entry.contentRect.width, height: entry.contentRect.height });
+		});
+		ro.observe(el);
+		return () => ro.disconnect();
+	}, []);
+	return [ref, box];
+}
+
+/** All Players' live canvases, sized to fill the parent without scrolling. Parent must give it a height. */
 export function CanvasGrid({
 	players,
 	snapshots,
-	guesses,
 	flashing,
 }: {
 	players: readonly Player[];
 	snapshots: Record<string, string>;
-	guesses: Record<string, Guess>;
 	/** Players currently flashing 🚫 CHEATER (red tile). */
 	flashing?: ReadonlySet<string>;
 }) {
-	const shown = players.slice(0, MAX_PLAYERS);
-	const cols = shown.length <= 4 ? "grid-cols-2" : shown.length <= 6 ? "grid-cols-3" : "grid-cols-5";
+	const [ref, box] = useBoxSize<HTMLDivElement>();
+	const gap = Math.round(Math.min(box.width, box.height) * 0.015);
+	const { cols, size } = bestGrid(players.length, box.width, box.height, gap);
 	return (
-		<ul className={`grid ${cols} gap-[1vw]`}>
-			{shown.map((p) => {
-				const src = snapshots[p.id];
-				const cheat = flashing?.has(p.id) ?? false;
-				return (
-					<li
-						key={p.id}
-						className={`flex flex-col rounded-[1vw] p-[0.6vw] gap-[0.5vw] ${cheat ? "bg-red-600 animate-pulse" : "bg-white/10"} ${p.connected ? "" : "opacity-40"}`}
-					>
-						<div className="relative aspect-square w-full bg-white rounded-[0.6vw] overflow-hidden grid place-items-center">
-							{cheat && (
-								<span className="absolute inset-0 grid place-items-center bg-red-600/70 text-white text-[2vw] font-black">
-									🚫 CHEATER
-								</span>
-							)}
-							{src ? (
-								<img src={src} alt={`${p.name}'s drawing`} className="w-full h-full object-contain" />
-							) : (
-								<span className="text-green-950/30 text-[1.4vw] font-bold">No drawing yet</span>
-							)}
-						</div>
-						<div className="flex items-center gap-[0.6vw] min-w-0">
-							<Avatar id={p.avatarId} size={36} />
-							<div className="min-w-0 flex flex-col leading-tight">
-								<span className="text-[1.4vw] font-bold truncate">{p.name}</span>
-								<GuessLabel guess={guesses[p.id] ?? p.lastGuess} className="text-[1.1vw] truncate" />
-							</div>
-						</div>
-					</li>
-				);
-			})}
-		</ul>
+		<div ref={ref} className="h-full w-full min-h-0 overflow-hidden">
+			{size > 0 && (
+				<ul
+					className="grid h-full content-center justify-center"
+					style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)`, gap }}
+				>
+					{players.map((p) => (
+						<Tile key={p.id} player={p} src={snapshots[p.id]} size={size} cheat={flashing?.has(p.id) ?? false} />
+					))}
+				</ul>
+			)}
+		</div>
 	);
 }
 
-/** Live leaderboard sorted by probability of the correct Word (top probability before rounds exist). */
-export function Leaderboard({
-	players,
-	guesses,
-	hasRound,
-}: {
-	players: readonly Player[];
-	guesses: Record<string, Guess>;
-	hasRound: boolean;
-}) {
-	const rows = players
-		.map((p) => ({ p, guess: guesses[p.id] ?? p.lastGuess }))
-		.sort((a, b) => rankScore(b.guess, hasRound) - rankScore(a.guess, hasRound));
+/** One square drawing tile with avatar, name and Jev's guess overlaid at the bottom. */
+function Tile({ player: p, src, size, cheat }: { player: Player; src?: string; size: number; cheat: boolean }) {
+	const font = Math.max(12, Math.round(size * 0.045));
 	return (
-		<ol className="flex flex-col gap-[0.6vw]">
-			{rows.map(({ p, guess }, i) => (
-				<li key={p.id} className="flex items-center gap-[0.8vw] bg-white/10 rounded-[0.8vw] px-[0.8vw] py-[0.4vw]">
-					<span className="text-[1.6vw] font-black w-[2vw] text-right">{i + 1}</span>
-					<Avatar id={p.avatarId} size={32} />
-					<span className="text-[1.4vw] font-bold truncate flex-1">{p.name}</span>
-					<span className="text-[1.6vw] font-black text-yellow-300">
-						{guess ? pct(hasRound ? guess.correctProbability : guess.topProbability) : "–"}
-					</span>
-				</li>
-			))}
-		</ol>
+		<li
+			className={`relative bg-white rounded-[3%] overflow-hidden shadow-xl ${cheat ? "ring-[6px] ring-red-600 animate-pulse" : ""} ${p.connected ? "" : "opacity-40"}`}
+			style={{ width: size, height: size }}
+		>
+			{src ? (
+				<img src={src} alt={`${p.name}'s drawing`} className="w-full h-full object-contain" />
+			) : (
+				<span
+					className="absolute inset-0 grid place-items-center text-green-950/30 font-bold"
+					style={{ fontSize: font }}
+				>
+					No drawing yet
+				</span>
+			)}
+			{cheat && (
+				<span
+					className="absolute inset-0 grid place-items-center bg-red-600/70 text-white font-black"
+					style={{ fontSize: font * 2 }}
+				>
+					🚫 CHEATER
+				</span>
+			)}
+			<div
+				className="absolute inset-x-0 bottom-0 flex items-center gap-[0.5em] bg-green-950/80 text-white px-[0.6em] py-[0.35em]"
+				style={{ fontSize: font }}
+			>
+				<Avatar id={p.avatarId} size={Math.round(font * 1.8)} />
+				<span className="font-bold truncate shrink-0 max-w-[40%]">{p.name}</span>
+				<GuessLabel guess={p.lastGuess} className="truncate ml-auto opacity-90" />
+			</div>
+		</li>
 	);
 }

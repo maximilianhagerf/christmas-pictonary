@@ -2,15 +2,16 @@ import {
 	AVATAR_IDS,
 	type AvatarId,
 	type ErrorCode,
-	type Guess,
+	MAX_PLAYERS,
 	NAME_MAX,
 	PlayerNameSchema,
 	ROOM_CODE_LENGTH,
 	type Room,
 	RoomCodeSchema,
 } from "@xmas/shared";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
+import { AvatarPicker } from "../components/AvatarPicker";
 import { PlayerStage } from "../components/PlayerStage";
 import { CheaterOverlay, OutageBanner, useCheaterFlash } from "../components/Round";
 import { navigate } from "../router";
@@ -21,20 +22,28 @@ export const PLAYER_SESSION_KEY = "xmas.player";
 
 type Step = "code" | "name" | "joined";
 
-/** Friendly text for server error codes. */
-function errorText(code: ErrorCode, roomCode: string): string {
+/** How long an error stays up once joined (snapshot / avatar errors are transient). */
+const JOINED_ERROR_MS = 4000;
+
+/** Friendly text for server error codes. `step` matters: `invalid_message` while joining is about the name. */
+function errorText(code: ErrorCode, roomCode: string, step: Step): string {
 	switch (code) {
 		case "room_not_found":
 			return `No room with code ${roomCode}. Check the code on the big screen.`;
 		case "room_full":
-			return "That room is full (10 players). Ask the host to start a new room.";
+			return `That room is full (${MAX_PLAYERS} players). Ask the host to start a new room.`;
 		case "invalid_message":
-			return `Name must be 1–${NAME_MAX} characters.`;
+			return step === "name" ? `Name must be 1–${NAME_MAX} characters.` : "That didn't go through. Try again.";
 		case "avatar_taken":
-			return "Someone grabbed that avatar first. Try again.";
+			return "Someone grabbed that avatar first. Pick another one.";
 		default:
 			return "Something went wrong. Try again.";
 	}
+}
+
+/** First avatar not in `taken`. */
+function firstFree(taken: readonly AvatarId[]): AvatarId | undefined {
+	return AVATAR_IDS.find((id) => !taken.includes(id));
 }
 
 /** Validate a typed name. Returns error text or null. */
@@ -43,9 +52,11 @@ function nameError(name: string): string | null {
 }
 
 /**
- * Player join flow: room code → name → joined (waiting in lobby).
+ * Player join flow: room code → name + avatar → joined (waiting in lobby).
  * `initialCode` comes from `/join/<CODE>` and is looked up as soon as the socket opens.
- * Avatar picker comes later: the first free avatar is used for now.
+ * The first free avatar is preselected. If it was taken meanwhile (`avatar_taken`, followed by fresh
+ * `room_info`), a Player who kept the default is retried silently with the next free one; a Player who
+ * picked one is asked to pick again.
  * Once joined: see `PlayerStage` (lobby wait, round drawing, watcher, results, final), plus outage banner
  * and a 🚫 CHEATER flash when Jev spots letters in my drawing.
  */
@@ -56,16 +67,34 @@ export function Join({ initialCode }: { initialCode: string }) {
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [taken, setTaken] = useState<readonly AvatarId[]>([]);
+	/** Avatar the Player tapped; null = go with the first free one. */
+	const [picked, setPicked] = useState<AvatarId | null>(null);
 	const [room, setRoom] = useState<Room | null>(null);
 	const [playerId, setPlayerId] = useState<string | null>(null);
-	/** Newest Jev guess for me from `guess` events (falls back to `room_state` lastGuess). */
-	const [myGuess, setMyGuess] = useState<Guess | null>(null);
 	const { flashing, flash } = useCheaterFlash();
 	const cheating = playerId !== null && flashing.has(playerId);
 	const playerIdRef = useRef(playerId);
 	playerIdRef.current = playerId;
 	const codeRef = useRef(code);
 	codeRef.current = code;
+	const stepRef = useRef(step);
+	stepRef.current = step;
+	const nameRef = useRef(name);
+	nameRef.current = name;
+	/** Set after `avatar_taken` for a default avatar: the following `room_info` retries the join. */
+	const retryJoin = useRef(false);
+
+	const pickedRef = useRef(picked);
+	pickedRef.current = picked;
+	/** Avatar to join with: the picked one if still free, else the first free one. */
+	const chosenAvatar = picked && !taken.includes(picked) ? picked : firstFree(taken);
+
+	// Once joined, errors are transient (avatar switch, dropped snapshot): clear them after a moment.
+	useEffect(() => {
+		if (step !== "joined" || !error) return;
+		const t = setTimeout(() => setError(null), JOINED_ERROR_MS);
+		return () => clearTimeout(t);
+	}, [step, error]);
 
 	const { send, sendBinary, status } = useGameSocket({
 		onOpen: (s) => {
@@ -77,14 +106,25 @@ export function Join({ initialCode }: { initialCode: string }) {
 		onMessage: (msg) => {
 			setBusy(false);
 			switch (msg.type) {
-				case "room_info":
+				case "room_info": {
 					setTaken(msg.takenAvatarIds);
-					if (msg.full) setError(errorText("room_full", msg.code));
-					else {
-						setError(null);
-						setStep("name");
+					const retry = retryJoin.current;
+					retryJoin.current = false;
+					const free = firstFree(msg.takenAvatarIds);
+					if (msg.full || !free) {
+						setError(errorText("room_full", msg.code, stepRef.current));
+						setStep("code");
+						break;
 					}
+					if (retry) {
+						setBusy(true);
+						send({ type: "join", code: msg.code, name: nameRef.current.trim(), avatarId: free });
+						break;
+					}
+					setError(null);
+					setStep("name");
 					break;
+				}
 				case "joined":
 					setPlayerId(msg.playerId);
 					localStorage.setItem(
@@ -97,14 +137,20 @@ export function Join({ initialCode }: { initialCode: string }) {
 				case "room_state":
 					setRoom(msg.room);
 					break;
-				case "guess":
-					if (msg.playerId === playerIdRef.current) setMyGuess(msg.guess);
-					break;
 				case "cheater":
 					if (msg.playerId === playerIdRef.current) flash(msg.playerId);
 					break;
 				case "error":
-					setError(errorText(msg.code, codeRef.current));
+					if (msg.code === "avatar_taken" && stepRef.current === "name") {
+						if (pickedRef.current === null) {
+							// Kept the default: fresh room_info follows, retry with the next free avatar.
+							retryJoin.current = true;
+							setBusy(true);
+							break;
+						}
+						setPicked(null);
+					}
+					setError(errorText(msg.code, codeRef.current, stepRef.current));
 					if (msg.code === "room_not_found" || msg.code === "room_full") setStep("code");
 					break;
 			}
@@ -129,9 +175,9 @@ export function Join({ initialCode }: { initialCode: string }) {
 			setError(err);
 			return;
 		}
-		const avatarId = AVATAR_IDS.find((id) => !taken.includes(id));
+		const avatarId = chosenAvatar;
 		if (!avatarId) {
-			setError(errorText("room_full", code));
+			setError(errorText("room_full", code, step));
 			return;
 		}
 		setError(null);
@@ -141,11 +187,6 @@ export function Join({ initialCode }: { initialCode: string }) {
 
 	const me = room?.players.find((p) => p.id === playerId);
 	const offline = status !== "open";
-	const round = room?.round ?? null;
-	const lastGuess = me?.lastGuess ?? null;
-	const newest = myGuess && (!lastGuess || myGuess.at >= lastGuess.at) ? myGuess : lastGuess;
-	/** Only guesses from the current round count. */
-	const guess = newest && round && newest.at >= round.startedAt ? newest : null;
 
 	if (step === "joined") {
 		const col = "w-full max-w-[min(100%,70dvh)]";
@@ -163,7 +204,14 @@ export function Join({ initialCode }: { initialCode: string }) {
 					</p>
 				)}
 				<OutageBanner show={!!room?.outage && room.phase === "round"} className={`${col} text-lg py-2`} />
-				<PlayerStage room={room} me={me} guess={guess} offline={offline} onSnapshot={sendBinary} className={col} />
+				<PlayerStage
+					room={room}
+					me={me}
+					offline={offline}
+					onSnapshot={sendBinary}
+					onChooseAvatar={(avatarId) => send({ type: "choose_avatar", avatarId })}
+					className={col}
+				/>
 				{error && (
 					<p role="alert" className="text-center font-semibold bg-red-700 rounded-xl px-4 py-2">
 						{error}
@@ -244,6 +292,16 @@ export function Join({ initialCode }: { initialCode: string }) {
 						<p className="text-right text-xs opacity-60">
 							{name.length}/{NAME_MAX}
 						</p>
+						<p className="text-lg font-semibold text-center">Pick your avatar</p>
+						<AvatarPicker
+							selected={chosenAvatar ?? null}
+							taken={taken}
+							onPick={(id) => {
+								setPicked(id);
+								setError(null);
+							}}
+							disabled={busy}
+						/>
 						<button
 							type="submit"
 							disabled={busy || offline || name.length === 0}

@@ -1,17 +1,19 @@
 /**
  * Main area of the Player device once joined, by room phase:
- * - lobby: waiting for the host to start.
+ * - lobby: waiting for the host to start; tap an avatar to switch to it.
  * - round (drawing): Word, countdown, canvas (fresh per round), Jev's guess for my drawing.
  * - round (late joiner, `waiting`): watcher state until the next round.
  * - round (ended): canvas frozen, who won / "Jev wins 🎄".
  * - results: my placement + points, waiting for the next round.
  * - final: my final rank.
  */
-import type { Guess, Player, Room } from "@xmas/shared";
+import type { AvatarId, Player, Room } from "@xmas/shared";
 import type { ReactNode } from "react";
+import { pct, wordLabel } from "../format";
+import { AvatarPicker } from "./AvatarPicker";
 import { DrawingCanvas } from "./DrawingCanvas";
-import { GuessLabel, pct } from "./GuessLabel";
-import { Countdown, standings, wordLabel } from "./Round";
+import { GuessLabel } from "./GuessLabel";
+import { Countdown, standings } from "./Round";
 
 /** Centered message card for non-drawing states. */
 function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -24,20 +26,23 @@ function Card({ children, className = "" }: { children: ReactNode; className?: s
 	);
 }
 
-/** Player device body for the current phase. `onSnapshot` gets JPEG bytes after each stroke. */
+/**
+ * Player device body for the current phase. `onSnapshot` gets JPEG bytes after each stroke;
+ * `onChooseAvatar` switches avatar in the lobby. Jev's guess shown is `me.lastGuess` (reset every round).
+ */
 export function PlayerStage({
 	room,
 	me,
-	guess,
 	offline,
 	onSnapshot,
+	onChooseAvatar,
 	className = "",
 }: {
 	room: Room | null;
 	me: Player | undefined;
-	guess: Guess | null;
 	offline: boolean;
 	onSnapshot: (jpeg: Uint8Array<ArrayBuffer>) => void;
+	onChooseAvatar: (id: AvatarId) => void;
 	className?: string;
 }) {
 	const round = room?.round ?? null;
@@ -78,7 +83,7 @@ export function PlayerStage({
 							<strong>Jev wins 🎄</strong>
 						)
 					) : (
-						<GuessLabel guess={guess} />
+						<GuessLabel guess={me?.lastGuess} />
 					)}
 				</p>
 			</>
@@ -125,9 +130,20 @@ export function PlayerStage({
 
 	return (
 		<Card className={className}>
-			<p className="text-5xl">🎄</p>
-			<p className="text-2xl font-black">You're in!</p>
+			<p className="text-2xl font-black">🎄 You're in!</p>
 			<p className="opacity-80 animate-pulse">Waiting for the host to start the round…</p>
+			{me && room && (
+				<div className="mt-4 flex flex-col gap-2">
+					<p className="text-sm opacity-70">Tap to change your avatar</p>
+					<AvatarPicker
+						selected={me.avatarId}
+						taken={room.players.map((p) => p.avatarId)}
+						onPick={onChooseAvatar}
+						disabled={offline}
+						size={44}
+					/>
+				</div>
+			)}
 		</Card>
 	);
 }
