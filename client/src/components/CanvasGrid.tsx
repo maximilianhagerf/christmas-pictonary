@@ -2,15 +2,19 @@
  * Screen-side drawing grid + leaderboard.
  * - `useSnapshots`: keeps the latest snapshot per Player as an object URL (revokes old ones).
  * - `CanvasGrid`: up to 10 tiles (latest snapshot each), labelled with avatar, name, Jev top guess + probability.
- * - `Leaderboard`: Players sorted by probability of the correct Word (placeholder: top probability until rounds exist).
+ * - `Leaderboard`: Players sorted by probability of the correct Word (top probability outside rounds).
  */
 import { decodeSnapshotFrame, type Guess, MAX_PLAYERS, type Player } from "@xmas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "./Avatar";
 import { GuessLabel, pct } from "./GuessLabel";
 
-/** Latest snapshot object URL per playerId, plus a handler for Screen binary frames. */
-export function useSnapshots(): { snapshots: Record<string, string>; onBinary: (data: ArrayBuffer) => void } {
+/** Latest snapshot object URL per playerId, a handler for Screen binary frames, and `clear` (new round). */
+export function useSnapshots(): {
+	snapshots: Record<string, string>;
+	onBinary: (data: ArrayBuffer) => void;
+	clear: () => void;
+} {
 	const [snapshots, setSnapshots] = useState<Record<string, string>>({});
 	const urls = useRef<Record<string, string>>({});
 
@@ -24,6 +28,12 @@ export function useSnapshots(): { snapshots: Record<string, string>; onBinary: (
 		if (old) URL.revokeObjectURL(old);
 	}, []);
 
+	const clear = useCallback(() => {
+		for (const u of Object.values(urls.current)) URL.revokeObjectURL(u);
+		urls.current = {};
+		setSnapshots({});
+	}, []);
+
 	useEffect(
 		() => () => {
 			for (const u of Object.values(urls.current)) URL.revokeObjectURL(u);
@@ -31,7 +41,7 @@ export function useSnapshots(): { snapshots: Record<string, string>; onBinary: (
 		[],
 	);
 
-	return { snapshots, onBinary };
+	return { snapshots, onBinary, clear };
 }
 
 /** Score used for ordering: correct-Word probability during a round, else top probability (placeholder). */
@@ -45,10 +55,13 @@ export function CanvasGrid({
 	players,
 	snapshots,
 	guesses,
+	flashing,
 }: {
 	players: readonly Player[];
 	snapshots: Record<string, string>;
 	guesses: Record<string, Guess>;
+	/** Players currently flashing 🚫 CHEATER (red tile). */
+	flashing?: ReadonlySet<string>;
 }) {
 	const shown = players.slice(0, MAX_PLAYERS);
 	const cols = shown.length <= 4 ? "grid-cols-2" : shown.length <= 6 ? "grid-cols-3" : "grid-cols-5";
@@ -56,12 +69,18 @@ export function CanvasGrid({
 		<ul className={`grid ${cols} gap-[1vw]`}>
 			{shown.map((p) => {
 				const src = snapshots[p.id];
+				const cheat = flashing?.has(p.id) ?? false;
 				return (
 					<li
 						key={p.id}
-						className={`flex flex-col bg-white/10 rounded-[1vw] p-[0.6vw] gap-[0.5vw] ${p.connected ? "" : "opacity-40"}`}
+						className={`flex flex-col rounded-[1vw] p-[0.6vw] gap-[0.5vw] ${cheat ? "bg-red-600 animate-pulse" : "bg-white/10"} ${p.connected ? "" : "opacity-40"}`}
 					>
-						<div className="aspect-square w-full bg-white rounded-[0.6vw] overflow-hidden grid place-items-center">
+						<div className="relative aspect-square w-full bg-white rounded-[0.6vw] overflow-hidden grid place-items-center">
+							{cheat && (
+								<span className="absolute inset-0 grid place-items-center bg-red-600/70 text-white text-[2vw] font-black">
+									🚫 CHEATER
+								</span>
+							)}
 							{src ? (
 								<img src={src} alt={`${p.name}'s drawing`} className="w-full h-full object-contain" />
 							) : (

@@ -11,8 +11,8 @@ import {
 } from "@xmas/shared";
 import { type FormEvent, useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
-import { DrawingCanvas } from "../components/DrawingCanvas";
-import { GuessLabel } from "../components/GuessLabel";
+import { PlayerStage } from "../components/PlayerStage";
+import { CheaterOverlay, OutageBanner, useCheaterFlash } from "../components/Round";
 import { navigate } from "../router";
 import { useGameSocket } from "../ws";
 
@@ -46,7 +46,8 @@ function nameError(name: string): string | null {
  * Player join flow: room code → name → joined (waiting in lobby).
  * `initialCode` comes from `/join/<CODE>` and is looked up as soon as the socket opens.
  * Avatar picker comes later: the first free avatar is used for now.
- * Once joined: drawing canvas (snapshot on every lift) + Jev's current top guess.
+ * Once joined: see `PlayerStage` (lobby wait, round drawing, watcher, results, final), plus outage banner
+ * and a 🚫 CHEATER flash when Jev spots letters in my drawing.
  */
 export function Join({ initialCode }: { initialCode: string }) {
 	const [step, setStep] = useState<Step>("code");
@@ -59,6 +60,8 @@ export function Join({ initialCode }: { initialCode: string }) {
 	const [playerId, setPlayerId] = useState<string | null>(null);
 	/** Newest Jev guess for me from `guess` events (falls back to `room_state` lastGuess). */
 	const [myGuess, setMyGuess] = useState<Guess | null>(null);
+	const { flashing, flash } = useCheaterFlash();
+	const cheating = playerId !== null && flashing.has(playerId);
 	const playerIdRef = useRef(playerId);
 	playerIdRef.current = playerId;
 	const codeRef = useRef(code);
@@ -96,6 +99,9 @@ export function Join({ initialCode }: { initialCode: string }) {
 					break;
 				case "guess":
 					if (msg.playerId === playerIdRef.current) setMyGuess(msg.guess);
+					break;
+				case "cheater":
+					if (msg.playerId === playerIdRef.current) flash(msg.playerId);
 					break;
 				case "error":
 					setError(errorText(msg.code, codeRef.current));
@@ -135,15 +141,20 @@ export function Join({ initialCode }: { initialCode: string }) {
 
 	const me = room?.players.find((p) => p.id === playerId);
 	const offline = status !== "open";
+	const round = room?.round ?? null;
 	const lastGuess = me?.lastGuess ?? null;
-	const guess = myGuess && (!lastGuess || myGuess.at >= lastGuess.at) ? myGuess : lastGuess;
+	const newest = myGuess && (!lastGuess || myGuess.at >= lastGuess.at) ? myGuess : lastGuess;
+	/** Only guesses from the current round count. */
+	const guess = newest && round && newest.at >= round.startedAt ? newest : null;
 
 	if (step === "joined") {
+		const col = "w-full max-w-[min(100%,70dvh)]";
 		return (
 			<main className="h-dvh overflow-hidden overscroll-none bg-green-900 text-white p-3 flex flex-col items-center gap-3 select-none">
-				<header className="w-full max-w-[min(100%,70dvh)] flex items-center gap-3">
+				<header className={`${col} flex items-center gap-3`}>
 					{me && <Avatar id={me.avatarId} size={44} />}
 					<p className="text-xl font-black truncate flex-1">{me?.name ?? name.trim()}</p>
+					{me && <span className="text-sm font-bold text-yellow-300">{me.score} pts</span>}
 					<span className="font-mono text-sm opacity-70">{code}</span>
 				</header>
 				{offline && (
@@ -151,17 +162,14 @@ export function Join({ initialCode }: { initialCode: string }) {
 						{status === "connecting" ? "Connecting…" : "Disconnected. Reload to retry."}
 					</p>
 				)}
-				<div className="w-full max-w-[min(100%,70dvh)]">
-					<DrawingCanvas onSnapshot={sendBinary} disabled={offline} />
-				</div>
-				<p className="text-2xl text-center bg-white/10 rounded-xl px-4 py-2 w-full max-w-[min(100%,70dvh)]">
-					<GuessLabel guess={guess} />
-				</p>
+				<OutageBanner show={!!room?.outage && room.phase === "round"} className={`${col} text-lg py-2`} />
+				<PlayerStage room={room} me={me} guess={guess} offline={offline} onSnapshot={sendBinary} className={col} />
 				{error && (
 					<p role="alert" className="text-center font-semibold bg-red-700 rounded-xl px-4 py-2">
 						{error}
 					</p>
 				)}
+				<CheaterOverlay names={cheating ? ["That's you!"] : []} big={false} />
 			</main>
 		);
 	}
