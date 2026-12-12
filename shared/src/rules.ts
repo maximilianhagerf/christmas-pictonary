@@ -1,6 +1,8 @@
 /** Game constants shared by server and client. */
 export const ROUND_MS = 60_000;
 export const TOTAL_ROUNDS = 5;
+/** How long the round-end moment (winner / "Jev wins") shows before results. */
+export const ROUND_END_MS = 5_000;
 /** Correct Word must be Jev's top pick with at least this probability to win. */
 export const WIN_PROBABILITY = 0.5;
 /** `textProbability` at or above this marks a guess as cheating. Tuned by the sketch test. */

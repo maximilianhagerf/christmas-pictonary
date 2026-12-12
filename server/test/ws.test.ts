@@ -58,7 +58,7 @@ afterEach(() => stop?.());
 
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 
-test("Screen + Players join a room over ws; snapshot reaches the Screen and Jev guess is broadcast", async () => {
+test("Screen + Players join, host starts round; snapshot reaches the Screen and Jev guess is broadcast", async () => {
 	const logs: unknown[] = [];
 	const app = startServer({
 		port: 0,
@@ -78,6 +78,9 @@ test("Screen + Players join a room over ws; snapshot reaches the Screen and Jev 
 	const p2 = await connect(port);
 	p2.ws.send(JSON.stringify({ type: "join", code, name: "Bo", avatarId: "a2" }));
 	await p2.next("joined");
+
+	screen.ws.send(JSON.stringify({ type: "start_round" }));
+	while ((await p1.next("room_state")).room.phase !== "round");
 
 	p1.ws.send(jpeg);
 	const frame = decodeSnapshotFrame(await screen.nextFrame());

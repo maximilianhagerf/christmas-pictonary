@@ -28,7 +28,7 @@ export interface AppOptions {
 	jev: JevClient;
 	/** Built client directory. Default `client/dist`. */
 	distDir?: string;
-	/** Idle-cleanup tick interval. Default 30 s. */
+	/** Engine tick interval (round timer, results transition, idle cleanup). Default 250 ms. */
 	tickMs?: number;
 	/** Passed to the scheduler (timeouts, logging). */
 	scheduler?: Partial<Pick<SchedulerOptions, "log" | "timeoutMs" | "backoffMs" | "timers">>;
@@ -103,8 +103,10 @@ export function startServer(opts: AppOptions) {
 				return dispatch({ type: "join", connId, code: msg.code, name: msg.name, avatarId: msg.avatarId });
 			case "choose_avatar":
 				return dispatch({ type: "choose_avatar", connId, avatarId: msg.avatarId });
+			case "start_round":
+				return dispatch({ type: "start_round", connId });
 			default:
-				// reconnect (#11) and start_round (#9) are not wired yet.
+				// reconnect (#11) is not wired yet.
 				return sendTo(ws, { type: "error", code: "bad_state", message: `${msg.type} not supported yet` });
 		}
 	}
@@ -115,6 +117,9 @@ export function startServer(opts: AppOptions) {
 		const role = code ? state.rooms[code]?.conns[ws.data.connId] : undefined;
 		if (!code || role?.kind !== "player")
 			return sendTo(ws, { type: "error", code: "bad_state", message: "snapshots need a joined Player" });
+		const room = state.rooms[code]?.room;
+		const me = room?.players.find((p) => p.id === role.playerId);
+		if (room?.phase !== "round" || room.round?.status !== "drawing" || me?.waiting) return; // drawing closed: drop
 		if (!isJpeg(bytes) || bytes.length > MAX_SNAPSHOT_BYTES)
 			return sendTo(ws, { type: "error", code: "invalid_message", message: "snapshot must be a JPEG ≤ 512 KB" });
 		const jpeg = new Uint8Array(bytes); // own copy; Bun may reuse the buffer
@@ -161,7 +166,7 @@ export function startServer(opts: AppOptions) {
 		},
 	});
 
-	const tick = setInterval(() => dispatch({ type: "tick" }), opts.tickMs ?? 30_000);
+	const tick = setInterval(() => dispatch({ type: "tick" }), opts.tickMs ?? 250);
 
 	return {
 		server,

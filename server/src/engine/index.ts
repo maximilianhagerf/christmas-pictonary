@@ -3,7 +3,8 @@
  *
  * The websocket layer gives every socket a `connId`, turns inbound frames into `EngineEvent`s,
  * and delivers each `Outbound` either to one connection or to every connection in a room.
- * Round events (start round, guess result/failure, reconnect) slot in as more `EngineEvent` variants.
+ * Round loop: host `start_round` → drawing (60 s, paused during outage) → ended on first win or timeout
+ * → after ROUND_END_MS `results` (or `final` after the last round). Reconnect (#11) is still to come.
  */
 import {
 	AVATAR_IDS,
@@ -12,13 +13,19 @@ import {
 	MAX_PLAYERS,
 	NAME_MAX,
 	OUTAGE_FAILURES,
+	type PeakMoment,
+	PLACE_POINTS,
 	type Player,
 	ROOM_CODE_LENGTH,
 	ROOM_IDLE_MS,
+	ROUND_END_MS,
+	ROUND_MS,
 	type Room,
+	type RoundResult,
 	type ServerMessage,
 	TEXT_THRESHOLD,
 	TOTAL_ROUNDS,
+	WIN_PROBABILITY,
 	WORD_IDS,
 	type WordId,
 } from "@xmas/shared";
@@ -46,6 +53,12 @@ export type RoomEntry = {
 	nextPlayerSeq: number;
 	/** Latency of every successful Jev call this game (for the median). */
 	latencies: number[];
+	/** Words already played this game (no repeats). */
+	usedWords: WordId[];
+	/** Latest festive score per playerId this round. */
+	festive: Record<string, number>;
+	/** Epoch ms the current round ended; results show ROUND_END_MS later. */
+	endedAt: number | null;
 };
 
 /** All engine state. Treat as immutable: `step` returns a new object. */
@@ -62,6 +75,8 @@ export type EngineEvent =
 	| { type: "join"; connId: string; code: string; name: string; avatarId: string }
 	| { type: "choose_avatar"; connId: string; avatarId: string }
 	| { type: "disconnect"; connId: string }
+	/** Host: start the next round (from lobby or results). */
+	| { type: "start_round"; connId: string }
 	/** Guess scheduler: a Jev call for this Player succeeded. */
 	| { type: "guess_result"; code: string; playerId: string; judgement: JevJudgement }
 	/** Guess scheduler: a Jev call failed; `consecutiveFailures` counts room-wide failures in a row. */
@@ -105,6 +120,9 @@ export function step(state: EngineState, event: EngineEvent, now: number, rng: R
 			break;
 		case "disconnect":
 			disconnect(ctx, event.connId);
+			break;
+		case "start_round":
+			startRound(ctx, event.connId);
 			break;
 		case "guess_result":
 			guessResult(ctx, event);
@@ -205,6 +223,9 @@ function createRoom(ctx: Ctx, connId: string) {
 		lastActivityAt: ctx.now,
 		nextPlayerSeq: 1,
 		latencies: [],
+		usedWords: [],
+		festive: {},
+		endedAt: null,
 	};
 	ctx.state.rooms[code] = entry;
 	ctx.state.connRooms[connId] = code;
@@ -332,12 +353,19 @@ function guessResult(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_result" }
 		cheater,
 		at: ctx.now,
 	};
+	const round = room.round;
+	const counts = round?.status === "drawing" && !player.waiting;
 	entry.latencies.push(j.latencyMs);
 	room.stats.calls++;
 	room.stats.totalTokens += j.tokens;
 	room.stats.estimatedCostUsd += j.costUsd ?? j.tokens * JEV_USD_PER_TOKEN;
 	room.stats.medianLatencyMs = median(entry.latencies);
 	room.outage = false;
+	if (round?.pausedRemainingMs != null) {
+		// Outage over: resume the timer where it stopped.
+		round.endsAt = ctx.now + round.pausedRemainingMs;
+		round.pausedRemainingMs = null;
+	}
 	if (cheater) {
 		player.cheaterCount++;
 		ctx.out.push({ to: { room: room.code }, message: { type: "cheater", playerId: player.id } });
@@ -345,7 +373,27 @@ function guessResult(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_result" }
 		player.lastGuess = guess;
 	}
 	ctx.out.push({ to: { room: room.code }, message: { type: "guess", playerId: player.id, guess } });
+	if (counts && round && !cheater) {
+		entry.festive[player.id] = j.festive;
+		if (guess.correctProbability > (round.peaks[player.id] ?? 0)) {
+			round.peaks[player.id] = guess.correctProbability;
+			recordPeak(room.stats.peakMoments, {
+				playerId: player.id,
+				wordId: round.wordId,
+				probability: guess.correctProbability,
+				at: ctx.now,
+			});
+		}
+		if (top.wordId === round.wordId && guess.correctProbability >= WIN_PROBABILITY) endRound(ctx, entry, player.id);
+	}
 	ctx.broadcast(entry);
+}
+
+/** Keep the 5 highest peak-confidence moments of the game, highest first. */
+function recordPeak(moments: PeakMoment[], m: PeakMoment) {
+	moments.push(m);
+	moments.sort((a, b) => b.probability - a.probability);
+	moments.splice(5);
 }
 
 /** Count a failed call; keep the last good guess. ≥ OUTAGE_FAILURES in a row sets the outage flag. */
@@ -355,10 +403,32 @@ function guessFailure(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_failure"
 	entry.room.stats.calls++;
 	entry.room.stats.failures++;
 	entry.room.outage = ev.consecutiveFailures >= OUTAGE_FAILURES;
+	const round = entry.room.round;
+	if (entry.room.outage && round?.status === "drawing" && round.pausedRemainingMs === null) {
+		round.pausedRemainingMs = Math.max(0, round.endsAt - ctx.now);
+	}
 	ctx.broadcast(entry);
 }
 
 function tick(ctx: Ctx) {
+	for (const [code, current] of Object.entries(ctx.state.rooms)) {
+		const round = current.room.round;
+		if (current.room.phase !== "round" || !round) continue;
+		if (round.status === "drawing" && round.pausedRemainingMs === null && ctx.now >= round.endsAt) {
+			const entry = ctx.edit(code);
+			if (entry) {
+				endRound(ctx, entry, null);
+				ctx.broadcast(entry);
+			}
+		} else if (round.status === "ended" && current.endedAt !== null && ctx.now - current.endedAt >= ROUND_END_MS) {
+			const entry = ctx.edit(code);
+			if (entry) {
+				entry.room.phase = entry.room.roundsPlayed >= entry.room.totalRounds ? "final" : "results";
+				entry.endedAt = null;
+				ctx.broadcast(entry);
+			}
+		}
+	}
 	for (const [code, entry] of Object.entries(ctx.state.rooms)) {
 		if (ctx.now - entry.lastActivityAt < ROOM_IDLE_MS) continue;
 		ctx.out.push({ to: { room: code }, message: { type: "error", code: "session_expired", message: "room closed" } });
@@ -366,4 +436,78 @@ function tick(ctx: Ctx) {
 		delete ctx.state.rooms[code];
 		ctx.closedRooms.push(code);
 	}
+}
+
+/**
+ * Host starts the next round: random unused Word, fresh 60 s timer, late joiners become drawers,
+ * per-round guesses / cheater counts reset. Allowed from lobby or results while rounds remain.
+ */
+function startRound(ctx: Ctx, connId: string) {
+	const code = ctx.state.connRooms[connId];
+	const current = code ? ctx.state.rooms[code] : undefined;
+	if (!code || current?.conns[connId]?.kind !== "host") return ctx.error(connId, "not_host", "only the host can start");
+	const { room } = current;
+	if (room.phase !== "lobby" && room.phase !== "results")
+		return ctx.error(connId, "bad_state", "a round is already running or the game is over");
+	if (room.roundsPlayed >= room.totalRounds) return ctx.error(connId, "bad_state", "game is over");
+	if (!room.players.some((p) => p.connected)) return ctx.error(connId, "bad_state", "no players connected");
+	const entry = ctx.edit(code);
+	if (!entry) return;
+	const fresh = WORD_IDS.filter((id) => !entry.usedWords.includes(id));
+	const pool = fresh.length > 0 ? fresh : [...WORD_IDS];
+	const wordId = pool[Math.floor(ctx.rng() * pool.length)] ?? WORD_IDS[0] ?? "tree";
+	entry.usedWords.push(wordId);
+	entry.festive = {};
+	entry.endedAt = null;
+	for (const p of entry.room.players) {
+		p.waiting = false;
+		p.lastGuess = null;
+		p.cheaterCount = 0;
+	}
+	entry.room.phase = "round";
+	entry.room.round = {
+		number: entry.room.roundsPlayed + 1,
+		wordId,
+		status: "drawing",
+		startedAt: ctx.now,
+		endsAt: ctx.now + ROUND_MS,
+		pausedRemainingMs: null,
+		winnerId: null,
+		peaks: {},
+	};
+	ctx.broadcast(entry);
+}
+
+/**
+ * End the drawing phase (winner or timeout = "Jev wins"). Ranks Players: winner first, then by highest
+ * correct-Word probability reached (Players who never scored above 0 don't place). Awards 3/2/1 points.
+ * Caller broadcasts.
+ */
+function endRound(ctx: Ctx, entry: RoomEntry, winnerId: string | null) {
+	const { room } = entry;
+	const round = room.round;
+	if (!round || round.status !== "drawing") return;
+	round.status = "ended";
+	round.winnerId = winnerId;
+	round.pausedRemainingMs = null;
+	entry.endedAt = ctx.now;
+	const peak = (id: string) => round.peaks[id] ?? 0;
+	const ranked = room.players
+		.filter((p) => !p.waiting && (p.id === winnerId || peak(p.id) > 0))
+		.sort((a, b) => (a.id === winnerId ? -1 : b.id === winnerId ? 1 : peak(b.id) - peak(a.id)));
+	const placements: RoundResult["placements"] = ranked.slice(0, PLACE_POINTS.length).map((p, i) => {
+		const points = PLACE_POINTS[i] ?? 0;
+		p.score += points;
+		return { playerId: p.id, place: (i + 1) as 1 | 2 | 3, points, peakProbability: peak(p.id) };
+	});
+	room.roundsPlayed++;
+	room.lastResult = {
+		number: round.number,
+		wordId: round.wordId,
+		winnerId,
+		jevWins: winnerId === null,
+		placements,
+		festive: { ...entry.festive },
+		cheaterCounts: Object.fromEntries(room.players.map((p) => [p.id, p.cheaterCount])),
+	};
 }
