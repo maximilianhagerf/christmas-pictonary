@@ -1,10 +1,10 @@
 import { MAX_PLAYERS, type Room } from "@xmas/shared";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
-import { Avatar } from "../components/Avatar";
 import { CanvasGrid, useSnapshots } from "../components/CanvasGrid";
 import { ConnectionOverlay, clearSession, readSession, saveSession } from "../components/Connection";
-import { GalleryModal, NewRoomModal, SpendModal, WinsBadge } from "../components/HostPanels";
+import { GalleryModal, NewRoomModal, SpendModal } from "../components/HostPanels";
 import { JoinQr, QrIcon, QrModal } from "../components/JoinQr";
+import { LobbyCrowd } from "../components/LobbyCrowd";
 import {
 	CheaterOverlay,
 	Countdown,
@@ -36,7 +36,8 @@ function wordSize(label: string): string {
  * modal) starts a fresh Room and drops every Player; **Play again** (final) starts the next Game in this Room with
  * the same Players.
  * Large type throughout so it reads from the back of the room. Phases:
- * - lobby: pine band on top; gold half with the QR (`/join/<CODE>`) and the code set huge; players; **Start round**.
+ * - lobby: pine band on top; gold half with the QR (`/join/<CODE>`) and the code set huge; Players scattered with
+ *   "I'm <name>!" speech bubbles; **Start round**.
  * - round: Word centered on top, countdown top-right, every Player's live canvas filling the rest of the
  *   screen (no scrolling), outage band, cheater flashes; when the round ends: the winner on gold or "Santa wins" on red.
  * - results: one screen, no scrolling. Pine band (round, QR button (modal) so people can (re)join, New room); podium
@@ -326,18 +327,7 @@ export function Screen() {
 							<p className="text-[min(2vw,3.4vh)] text-muted">Waiting for players to join…</p>
 						</div>
 					) : (
-						<ul className="w-full flex flex-wrap justify-center content-center gap-x-[2vw] gap-y-[min(1.2vw,1.8vh)] flex-1 min-h-0">
-							{players.map((p) => (
-								<li
-									key={p.id}
-									className={`basis-[45%] flex items-center gap-[1.2vw] min-w-0 ${p.connected ? "" : "opacity-40"}`}
-								>
-									<Avatar id={p.avatarId} size={56} />
-									<span className="font-bold text-[min(2.2vw,4vh)] truncate">{p.name}</span>
-									<WinsBadge count={wins[p.id]} className="text-[min(1.8vw,3.2vh)]" />
-								</li>
-							))}
-						</ul>
+						<LobbyCrowd players={players} wins={wins} />
 					)}
 					<Button variant="primary" size="lg" onClick={startRound} disabled={!canStart}>
 						Start round

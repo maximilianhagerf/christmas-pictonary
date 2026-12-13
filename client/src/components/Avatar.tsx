@@ -1,7 +1,7 @@
 import { AVATARS, type AvatarId } from "@xmas/shared";
 
-/** Round avatar: the character's face on its flat palette circle, ink rim. `size` in px. Decorative (aria-hidden). */
-export function Avatar({ id, size = 64 }: { id: AvatarId; size?: number }) {
+/** Round avatar: the character's face on its flat palette circle, ink rim. `size` in px, or any CSS length. Decorative (aria-hidden). */
+export function Avatar({ id, size = 64 }: { id: AvatarId; size?: number | string }) {
 	const a = AVATARS.find((x) => x.id === id) ?? AVATARS[0];
 	return (
 		<div

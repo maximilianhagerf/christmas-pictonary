@@ -171,7 +171,6 @@ export function NewRoomModal({ onConfirm, onClose }: { onConfirm: () => void; on
 					players? Use <strong>Play again</strong> at the end of the Game.
 				</p>
 				<div className="flex justify-end gap-[1vw]">
-					{/* biome-ignore lint/a11y/noAutofocus: safe default in a destructive confirm */}
 					<Button autoFocus onClick={onClose}>
 						Cancel
 					</Button>

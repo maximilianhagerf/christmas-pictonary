@@ -180,6 +180,50 @@
 			animation: none;
 		}
 	}
+	/* Comic speech bubble (lobby Players): white, ink border, tail pointing down at whoever speaks. */
+	.bubble {
+		position: relative;
+		background: var(--color-surface);
+		border: var(--rule-bar) solid var(--color-ink);
+		border-radius: 1em;
+		padding: 0.3em 0.75em 0.35em;
+		font-family: var(--font-candy);
+		line-height: 1.2;
+		white-space: nowrap;
+	}
+	.bubble::after {
+		content: "";
+		position: absolute;
+		left: 50%;
+		bottom: calc(-0.4em - var(--rule-bar));
+		width: 0.8em;
+		height: 0.8em;
+		background: var(--color-surface);
+		border-right: var(--rule-bar) solid var(--color-ink);
+		border-bottom: var(--rule-bar) solid var(--color-ink);
+		transform: translateX(-50%) rotate(45deg);
+	}
+	/* Pop in on arrival (scale property, so it composes with the float's translate / rotate). */
+	.pop-in {
+		animation: pop-in 420ms var(--ease-out) both;
+		animation-delay: var(--pop-delay, 0ms);
+	}
+	@keyframes pop-in {
+		0% {
+			scale: 0;
+		}
+		70% {
+			scale: 1.12;
+		}
+		100% {
+			scale: 1;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.pop-in {
+			animation: none;
+		}
+	}
 	/* A panel: flat white, ink border, no shadow (not tappable). */
 	.well {
 		border: var(--rule-bar) solid var(--color-ink);
