@@ -38,8 +38,8 @@ function wordSize(label: string): string {
  * - lobby: pine band on top; gold half with the QR (`/join/<CODE>`) and the code set huge; players; **Start round**.
  * - round: Word centered on top, countdown top-right, every Player's live canvas filling the rest of the
  *   screen (no scrolling), outage band, cheater flashes; when the round ends: the winner on gold or "Santa wins" on red.
- * - results: pine band (round, room, QR, new game), podium, leaderboard in the corner, QR button (modal) so people can
- *   (re)join, **Next round**.
+ * - results: one screen, no scrolling. Pine band (round, QR button (modal) so people can (re)join, New room); podium
+ *   on the left; Leaderboard beside it with **Next round** in the bottom-right corner.
  * - final: final standings with Game wins, **Gallery** (every drawing of the Game by Round), **Play again**.
  * Between Rounds and at the end, a desktop-only ⓘ button opens the Judge spend panel (host only: the Screen is the host).
  * Each Round's drawings are saved to the gallery (IndexedDB) when its results show; Game wins live in localStorage.
@@ -178,7 +178,7 @@ export function Screen() {
 	if ((room?.phase === "results" && room.lastResult) || room?.phase === "final") {
 		const last = room.roundsPlayed >= room.totalRounds;
 		return (
-			<main className="relative min-h-dvh flex flex-col">
+			<main className={`relative flex flex-col ${room.phase === "results" ? "h-dvh overflow-hidden" : "min-h-dvh"}`}>
 				<TopBand className="flex items-center gap-[2vw] px-[2vw] py-[1.2vw]">
 					<p className="title text-[2.6vw] flex-1">Christmas Pictionary</p>
 					{room.phase === "results" && (
@@ -186,7 +186,6 @@ export function Screen() {
 							Round {room.roundsPlayed} of {room.totalRounds}
 						</p>
 					)}
-					{code && <p className="caps text-[1.6vw]">Room {code}</p>}
 					{room.phase === "results" && code && (
 						<Button
 							size="icon"
@@ -224,38 +223,48 @@ export function Screen() {
 						</Button>
 					</span>
 				</TopBand>
-				<div className="relative flex-1 p-[1.5vw] flex flex-col items-center gap-[1.2vw]">
-					{room.phase === "results" && (
-						<ScoreBoard
-							players={players}
-							result={room.lastResult}
-							wins={wins}
-							className="absolute right-[1.5vw] top-[1.5vw] w-[19vw]"
-						/>
-					)}
-					{errorBar}
-					{room.phase === "final" ? (
+				{room.phase === "final" ? (
+					<div className="flex-1 min-h-0 p-[1.5vw] flex flex-col items-center gap-[1.2vw]">
+						{errorBar}
 						<div className="flex-1 grid place-items-center w-full">
 							<FinalStandings room={room} wins={wins} />
 						</div>
-					) : (
-						room.lastResult && (
-							<>
+					</div>
+				) : (
+					room.lastResult && (
+						// One screen, no scrolling: podium on the left, Leaderboard + Next round in the right column.
+						<div className="flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_min(22vw,40vh)] gap-[1.5vw] p-[1.2vw]">
+							<div className="min-h-0 flex flex-col gap-[0.8vw]">
+								{errorBar}
 								<ResultsView
 									result={room.lastResult}
 									players={players}
 									snapshots={snapshots}
-									totalRounds={room.totalRounds}
+									className="flex-1 min-h-0"
+								/>
+							</div>
+							<div className="min-h-0 flex flex-col gap-[1.2vw]">
+								<ScoreBoard
+									players={players}
+									result={room.lastResult}
+									wins={wins}
+									className="min-h-0 overflow-y-auto"
 								/>
 								{!last && (
-									<Button variant="primary" size="lg" onClick={startRound} disabled={status !== "open"}>
-										Next round, {room.roundsPlayed + 1} of {room.totalRounds}
+									<Button
+										variant="primary"
+										size="lg"
+										onClick={startRound}
+										disabled={status !== "open"}
+										className="mt-auto self-end"
+									>
+										Next round
 									</Button>
 								)}
-							</>
-						)
-					)}
-				</div>
+							</div>
+						</div>
+					)
+				)}
 				{qrOpen && code && <QrModal url={`${origin}/join/${code}`} code={code} onClose={closeQr} />}
 				{panel === "spend" && <SpendModal room={room} onClose={closePanel} />}
 				{panel === "gallery" && <GalleryModal room={room} onClose={closePanel} />}

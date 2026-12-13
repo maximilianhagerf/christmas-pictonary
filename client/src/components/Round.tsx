@@ -3,7 +3,7 @@
  * - `useCountdown` / `Countdown`: seconds left in the round (frozen while the Judge outage pauses the timer).
  * - `useCheaterFlash`: short-lived set of playerIds to flash 🚫 CHEATER for.
  * - `OutageBanner`, `CheaterOverlay`, `FestiveScore`, `RoundEndOverlay` (gold field for a win, red field for Santa).
- * - `ResultsView` (per-round podium), `ScoreBoard` (total scores, corner panel between rounds) and
+ * - `ResultsView` (per-round podium), `ScoreBoard` (total scores, beside the podium between rounds) and
  *   `FinalStandings` (after the last round), sized for a projector. Both take optional Game wins per playerId.
  */
 import { FESTIVE_MAX, type Player, type Room, type Round, type RoundResult } from "@xmas/shared";
@@ -168,43 +168,45 @@ export function RoundEndOverlay({
 	);
 }
 
-/** Per-round results for the Screen: the podium (1st/2nd/3rd) with drawings, peak probability, festive, cheaters, points. */
+/**
+ * Per-round results for the Screen: the Word, then the podium (1st/2nd/3rd) with drawings, points and one compact
+ * stats line each (peak probability, festive, cheater flashes). Fills its box without scrolling: drawings are sized
+ * from the viewport height as well as the width.
+ */
 export function ResultsView({
 	result,
 	players,
 	snapshots,
-	totalRounds,
+	className = "",
 }: {
 	result: RoundResult;
 	players: readonly Player[];
 	snapshots: Record<string, string>;
-	totalRounds: number;
+	className?: string;
 }) {
 	const byId = new Map(players.map((p) => [p.id, p]));
 	const cheaters = Object.entries(result.cheaterCounts)
 		.filter(([, n]) => n > 0)
 		.sort((a, b) => b[1] - a[1]);
 	const order = { 1: "order-2", 2: "order-1", 3: "order-3" } as const;
-	const width = { 1: "w-[min(20vw,34vh)]", 2: "w-[min(15vw,26vh)]", 3: "w-[min(15vw,26vh)]" } as const;
+	const width = { 1: "w-[min(19vw,38vh)]", 2: "w-[min(14vw,29vh)]", 3: "w-[min(14vw,29vh)]" } as const;
 	return (
-		<div className="flex flex-col items-center gap-[1.6vw] w-full">
+		<div className={`flex flex-col items-center justify-center gap-[min(1.2vw,2vh)] w-full ${className}`}>
 			<div className="text-center">
-				<p className="text-[1.6vw]">
-					Round {result.number} of {totalRounds}. The word was
-				</p>
-				<h2 className="title text-[6vw] max-w-none mb-[0.8vw]">{wordLabel(result.wordId)}</h2>
-				{result.jevWins && <p className="title text-[2.8vw] text-accent-2">Santa wins this one.</p>}
+				<p className="text-[min(1.4vw,2.6vh)]">The word was</p>
+				<h2 className="title text-[min(4.4vw,8vh)] max-w-none">{wordLabel(result.wordId)}</h2>
+				{result.jevWins && <p className="title text-[min(2.2vw,4vh)] text-accent-2">Santa wins this one.</p>}
 			</div>
 			{result.placements.length === 0 ? (
 				<p className="text-[2vw] text-muted">No drawing got anywhere near. Santa is unimpressed.</p>
 			) : (
-				<ol className="flex items-end justify-center gap-[2.5vw]">
+				<ol className="flex items-end justify-center gap-[2vw]">
 					{result.placements.map((pl) => {
 						const p = byId.get(pl.playerId);
 						const src = snapshots[pl.playerId];
 						const cheats = result.cheaterCounts[pl.playerId] ?? 0;
 						return (
-							<li key={pl.playerId} className={`${order[pl.place]} ${width[pl.place]} flex flex-col gap-[0.8vw]`}>
+							<li key={pl.playerId} className={`${order[pl.place]} ${width[pl.place]} flex flex-col gap-[0.5vw]`}>
 								<div className="relative w-full aspect-square bg-white border-2 border-ink overflow-hidden grid place-items-center">
 									{src ? (
 										<img src={src} alt={`${p?.name ?? "Player"}'s drawing`} className="w-full h-full object-contain" />
@@ -212,37 +214,27 @@ export function ResultsView({
 										<span className="text-muted text-[1.4vw]">No drawing</span>
 									)}
 									<span
-										className={`caps absolute left-0 top-0 px-[0.6vw] py-[0.3vw] text-[2.4vw] border-r-2 border-b-2 border-ink ${pl.place === 1 ? "bg-accent" : "bg-paper"}`}
+										className={`caps absolute left-0 top-0 px-[0.6vw] py-[0.3vw] text-[2vw] border-r-2 border-b-2 border-ink ${pl.place === 1 ? "bg-accent" : "bg-paper"}`}
 									>
 										{pl.place}
 									</span>
 								</div>
 								<div className="flex items-center gap-[0.6vw] min-w-0">
-									{p && <Avatar id={p.avatarId} size={44} />}
-									<span className="font-bold text-[2vw] truncate">{p?.name ?? "?"}</span>
-									<span className="caps text-[2vw] ml-auto tabular-nums">+{pl.points}</span>
+									{p && <Avatar id={p.avatarId} size={36} />}
+									<span className="font-bold text-[min(1.6vw,3vh)] truncate">{p?.name ?? "?"}</span>
+									<span className="caps text-[min(1.6vw,3vh)] ml-auto tabular-nums">+{pl.points}</span>
 								</div>
-								<dl className="grid grid-cols-[auto_1fr] gap-x-[0.8vw] text-[1.2vw]">
-									<dt className="text-muted">Best guess</dt>
-									<dd className="tabular-nums">{pct(pl.peakProbability)}</dd>
-									<dt className="text-muted">Festive</dt>
-									<dd className="tabular-nums">
-										{Math.round(result.festive[pl.playerId] ?? 0)} of {FESTIVE_MAX}
-									</dd>
-									{cheats > 0 && (
-										<>
-											<dt className="text-accent-2">Cheater flashes</dt>
-											<dd className="text-accent-2 tabular-nums">{cheats}</dd>
-										</>
-									)}
-								</dl>
+								<p className="text-[min(1vw,1.9vh)] text-muted tabular-nums whitespace-nowrap overflow-hidden text-ellipsis">
+									Best {pct(pl.peakProbability)} · Festive {Math.round(result.festive[pl.playerId] ?? 0)}/{FESTIVE_MAX}
+									{cheats > 0 && <span className="text-accent-2"> · 🚫 {cheats}</span>}
+								</p>
 							</li>
 						);
 					})}
 				</ol>
 			)}
 			{cheaters.length > 0 && (
-				<p className="text-[1.5vw] bg-accent-2 text-paper px-[1.6vw] py-[0.4vw]">
+				<p className="text-[min(1.1vw,2vh)] bg-accent-2 text-paper px-[1.2vw] py-[0.3vw]">
 					Cheater flashes: {cheaters.map(([id, n]) => `${byId.get(id)?.name ?? "?"} ${n}`).join(", ")}
 				</p>
 			)}
@@ -255,7 +247,7 @@ export function standings(players: readonly Player[]): Player[] {
 	return [...players].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }
 
-/** Compact total-score table for a corner of the Screen between rounds: white panel, rows split by spacing. Shows this round's points as `+n`. */
+/** Compact total-score table beside the podium on the Screen between rounds: white panel, rows split by spacing. Shows this round's points as `+n`. */
 export function ScoreBoard({
 	players,
 	result,
