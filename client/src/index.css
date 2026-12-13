@@ -265,9 +265,11 @@
 		line-height: var(--tw-leading);
 		padding-bottom: 0.08em;
 	}
+	/* The display font's bold glyphs overhang their box to the right; truncate's overflow clip would cut them. */
 	.title.truncate {
 		--tw-leading: 1.35;
 		padding-bottom: 0.12em;
+		padding-right: 0.1em;
 	}
 	/* Pine top band with the snow pattern drifting slowly down and to the right; leaves room at the bottom for the
 	   garland that overlaps it. The pattern sits on an oversized layer moved by `translate` (compositor only, no

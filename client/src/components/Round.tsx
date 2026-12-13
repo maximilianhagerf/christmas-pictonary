@@ -282,6 +282,16 @@ export function ScoreBoard({
 }
 
 /**
+ * Font size of a winner's name on the gold panel: big for one winner, smaller for a tie, and shrunk for long names
+ * so the whole name fits beside the Avatar and crown instead of being truncated.
+ */
+function winnerNameSize(name: string, winners: number): string {
+	const max = winners === 1 ? 7 : 4;
+	const fit = (winners === 1 ? 46 : 32) / Math.max(name.length, 1);
+	return `${Math.min(max, fit).toFixed(2)}vw`;
+}
+
+/**
  * Final standings after the last round: the winner on the gold panel (every Player tied on the top score, if any
  * scored), everyone else in spaced rows. `wins`: Game wins per playerId in this Room.
  */
@@ -301,7 +311,9 @@ export function FinalStandings({ room, wins = {} }: { room: Room; wins?: Record<
 					{top.map((p) => (
 						<div key={p.id} className="flex items-center gap-[1.5vw] min-w-0">
 							<Avatar id={p.avatarId} size={avatar} />
-							<p className={`title truncate ${top.length === 1 ? "text-[7vw]" : "text-[4vw]"}`}>{p.name}</p>
+							<p className="title truncate" style={{ fontSize: winnerNameSize(p.name, top.length) }}>
+								{p.name}
+							</p>
 							<WinsBadge count={wins[p.id]} className="text-[2.4vw]" />
 						</div>
 					))}
