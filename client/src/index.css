@@ -304,14 +304,38 @@
 			animation: none;
 		}
 	}
-	/* Seamless garland strip straddling the band's bottom edge. */
+	/* Seamless garland strip straddling the band's bottom edge, sliding slowly to the left. Same trick as the band:
+	   a strip one tile wider than the garland moves one tile per loop with translate. Tile = the image at garland
+	   height (1536×237 source). */
 	.garland {
+		--garland-tile: calc(var(--garland-h) * 1536 / 237);
 		position: relative;
 		z-index: 1;
 		height: var(--garland-h);
 		margin-top: calc(var(--garland-h) / -2);
-		background: url("/art/garland-strip.webp") center / auto 100% repeat-x;
+		overflow: hidden;
 		pointer-events: none;
+	}
+	.garland::before {
+		content: "";
+		position: absolute;
+		inset: 0 calc(var(--garland-tile) * -1) 0 0;
+		background: url("/art/garland-strip.webp") 0 0 / var(--garland-tile) 100% repeat-x;
+		animation: garland-slide 30s linear infinite;
+		will-change: translate;
+	}
+	@keyframes garland-slide {
+		from {
+			translate: 0 0;
+		}
+		to {
+			translate: calc(var(--garland-tile) * -1) 0;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.garland::before {
+			animation: none;
+		}
 	}
 	.halftone {
 		background-image: radial-gradient(var(--color-ink) 1.5px, transparent 1.5px);
