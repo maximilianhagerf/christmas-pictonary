@@ -4,7 +4,7 @@ export const TOTAL_ROUNDS = 5;
 /** How long the round-end moment (winner / "Jev wins") shows before results. */
 export const ROUND_END_MS = 5_000;
 /** Correct Word must be Jev's top pick with at least this probability to win. */
-export const WIN_PROBABILITY = 0.5;
+export const WIN_PROBABILITY = 0.7;
 /**
  * `textProbability` at or above this marks a judgement as "text seen". Such a judgement never counts
  * (no win, no peak, last good guess kept). Kept high: early strokes often look a bit like letters.

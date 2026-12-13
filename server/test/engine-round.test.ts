@@ -63,11 +63,11 @@ test(`win at top-1 + ≥${WIN_PROBABILITY}; no win just below or when not top-1`
 	g.start();
 	g.guess("p1", judgement(g.word(), WIN_PROBABILITY - 0.01));
 	expect(g.room()?.round?.status).toBe("drawing");
-	g.guess("p2", judgement(g.other(), 0.6, { second: g.word(), secondP: 0.55 }));
+	g.guess("p2", judgement(g.other(), 0.9, { second: g.word(), secondP: WIN_PROBABILITY - 0.005 }));
 	expect(g.room()?.round?.status).toBe("drawing");
 	g.guess("p3", judgement(g.word(), WIN_PROBABILITY));
 	expect(g.room()?.round).toMatchObject({ status: "ended", winnerId: "p3" });
-	// Ranking: winner, then by peak (p2 0.55 > p1 0.49). Points 3/2/1.
+	// Ranking: winner, then by peak (p2 just above p1, both below the bar). Points 3/2/1.
 	expect(g.room()?.lastResult?.placements.map((p) => [p.playerId, p.points])).toEqual([
 		["p3", 3],
 		["p2", 2],
