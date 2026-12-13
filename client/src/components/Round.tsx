@@ -37,18 +37,17 @@ export function useCountdown(round: Round | null): { ms: number; paused: boolean
 }
 
 /**
- * Big "0:42" timer in the candy capitals. Red under 10 s, muted with "Paused" while the outage holds it.
+ * Big seconds-left countdown ("60" down to "0") in the candy capitals. Red under 10 s, muted with "Paused" while the outage holds it.
  * The digits sit in a fixed-width box: Emilys Candy has no tabular figures, so the time would wobble otherwise.
  */
 export function Countdown({ round, className = "" }: { round: Round | null; className?: string }) {
 	const { ms, paused } = useCountdown(round);
 	const s = Math.ceil(ms / 1000);
-	const text = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 	const color = paused ? "text-muted" : s <= 10 ? "text-accent-2" : "text-ink";
 	return (
 		<span className={`caps tabular-nums ${color} ${className}`} title={`${s} seconds left`}>
 			{paused && <span className="text-[0.5em] align-middle mr-[0.3em]">Paused</span>}
-			<span className="inline-block min-w-[2.6em] text-center">{text}</span>
+			<span className="inline-block min-w-[1.4em] text-center">{s}</span>
 		</span>
 	);
 }
