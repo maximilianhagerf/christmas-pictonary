@@ -2,7 +2,7 @@
  * Round UI pieces shared by the Screen and Player views:
  * - `useCountdown` / `Countdown`: seconds left in the round (frozen while the Jev outage pauses the timer).
  * - `useCheaterFlash`: short-lived set of playerIds to flash 🚫 CHEATER for.
- * - `OutageBanner`, `CheaterOverlay`, `FestiveScore`, `RoundEndOverlay`.
+ * - `OutageBanner`, `CheaterOverlay`, `FestiveScore`, `RoundEndOverlay` (Carnival fields: mustard wins, oxblood for Jev).
  * - `ResultsView` (per-round podium), `ScoreBoard` (total scores, corner panel between rounds) and
  *   `FinalStandings` (after the last round), sized for a projector.
  */
@@ -34,15 +34,15 @@ export function useCountdown(round: Round | null): { ms: number; paused: boolean
 	return { ms: remainingMs(round, now), paused: round.pausedRemainingMs !== null && round.status === "drawing" };
 }
 
-/** Big "0:42" timer. Red under 10 s, dimmed + ⏸ while paused. */
+/** Big "0:42" timer in the display capitals. Oxblood under 10 s, muted with "Paused" while the outage holds it. */
 export function Countdown({ round, className = "" }: { round: Round | null; className?: string }) {
 	const { ms, paused } = useCountdown(round);
 	const s = Math.ceil(ms / 1000);
 	const text = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-	const color = paused ? "text-white/50" : s <= 10 ? "text-red-400 animate-pulse" : "text-white";
+	const color = paused ? "text-muted" : s <= 10 ? "text-accent-2" : "text-ink";
 	return (
-		<span className={`font-mono font-black tabular-nums ${color} ${className}`} title={`${s} seconds left`}>
-			{paused && "⏸ "}
+		<span className={`caps tabular-nums ${color} ${className}`} title={`${s} seconds left`}>
+			{paused && <span className="text-[0.5em] align-middle mr-[0.3em]">Paused</span>}
 			{text}
 		</span>
 	);
@@ -80,47 +80,43 @@ export function useCheaterFlash(): { flashing: ReadonlySet<string>; flash: (play
 	return { flashing, flash };
 }
 
-/** "Jev is thinking really hard 🤯" banner, shown while the room's outage flag is set. */
+/** "Jev is thinking really hard" band on the mustard field, shown while the room's outage flag is set. */
 export function OutageBanner({ show, className = "" }: { show: boolean; className?: string }) {
 	if (!show) return null;
 	return (
-		<p
-			role="status"
-			className={`text-center font-black bg-yellow-400 text-green-950 rounded-2xl animate-pulse ${className}`}
-		>
-			Jev is thinking really hard 🤯 <span className="opacity-70 font-bold">· timer paused</span>
+		<p role="status" className={`text-center font-medium bg-accent text-accent-ink border-2 border-ink ${className}`}>
+			<strong className="caps">Jev is thinking really hard.</strong> The timer is paused.
 		</p>
 	);
 }
 
-/** Full-screen red 🚫 CHEATER flash. `names` lists who got caught (empty = hidden). */
+/** Full-screen oxblood cheater flash. `names` lists who got caught (empty = hidden). */
 export function CheaterOverlay({ names, big = true }: { names: readonly string[]; big?: boolean }) {
 	if (names.length === 0) return null;
 	return (
-		<div className="fixed inset-0 z-40 grid place-items-center bg-red-700/85 pointer-events-none animate-pulse">
-			<div className="text-center text-white">
-				<p className={`font-black drop-shadow-2xl ${big ? "text-[12vw]" : "text-6xl"}`}>🚫 CHEATER</p>
-				<p className={`font-bold ${big ? "text-[4vw]" : "text-2xl"}`}>{names.join(", ")}</p>
-				<p className={`opacity-80 ${big ? "text-[2vw]" : "text-base"}`}>No letters allowed. Draw it!</p>
+		<div className="fixed inset-0 z-40 grid place-items-center bg-accent-2 pointer-events-none">
+			<div className="text-center text-paper px-6">
+				<p className={`caps ${big ? "text-[16vw]" : "text-7xl"}`}>Cheater.</p>
+				<p className={`font-medium ${big ? "text-[4vw]" : "text-2xl"}`}>{names.join(", ")}</p>
+				<p className={big ? "text-[2vw]" : "text-base"}>No letters allowed. Draw it.</p>
 			</div>
 		</div>
 	);
 }
 
-/** Festiveness 0–4 as trees: 🎄🎄🎄 + faded remainder. */
+/** Festiveness 0–4, as words: "Festive 3 of 4". */
 export function FestiveScore({ value, className = "" }: { value: number; className?: string }) {
 	const n = Math.max(0, Math.min(FESTIVE_MAX, Math.round(value)));
 	return (
-		<span className={className} title={`festive ${n} of ${FESTIVE_MAX}`}>
-			{"🎄".repeat(n)}
-			<span className="opacity-25">{"🎄".repeat(FESTIVE_MAX - n)}</span>
+		<span className={className}>
+			Festive {n} of {FESTIVE_MAX}
 		</span>
 	);
 }
 
 /**
- * Round-end moment on the Screen: winner's drawing big with confetti, or "Jev wins 🎄" on timeout.
- * Shown while the round is `ended` but the room has not moved to results yet.
+ * Round-end moment on the Screen: the winner's drawing pinned up on the mustard field, or "Jev wins" on the
+ * oxblood field on timeout. Shown while the round is `ended` but the room has not moved to results yet.
  */
 export function RoundEndOverlay({
 	round,
@@ -133,45 +129,38 @@ export function RoundEndOverlay({
 }) {
 	const winner = round.winnerId ? players.find((p) => p.id === round.winnerId) : undefined;
 	const src = winner ? snapshots[winner.id] : undefined;
-	return (
-		<div className="fixed inset-0 z-30 grid place-items-center bg-green-950/95 text-white text-center">
-			{winner ? (
-				<div className="flex flex-col items-center gap-[1.5vw]">
-					<p className="text-[3vw] font-black text-yellow-300 animate-bounce">🎉 Jev got it! 🎉</p>
-					<div className="w-[38vw] max-w-[58vh] aspect-square bg-white rounded-[2vw] overflow-hidden shadow-2xl ring-[0.6vw] ring-yellow-300">
-						{src ? (
-							<img src={src} alt={`${winner.name}'s winning drawing`} className="w-full h-full object-contain" />
-						) : (
-							<span className="text-green-950 text-[3vw]">✏️</span>
-						)}
-					</div>
-					<div className="flex items-center gap-[1.2vw]">
-						<Avatar id={winner.avatarId} size={96} />
-						<p className="text-[4vw] font-black">{winner.name} wins!</p>
-					</div>
-					<p className="text-[2.4vw] opacity-80">
-						It was a <strong className="text-yellow-300">{wordLabel(round.wordId)}</strong>
-					</p>
-				</div>
-			) : (
+	if (!winner)
+		return (
+			<div className="fixed inset-0 z-30 grid place-items-center bg-accent-2 text-paper text-center">
 				<div className="flex flex-col items-center gap-[2vw]">
-					<p className="text-[9vw] font-black leading-none">Jev wins 🎄</p>
-					<p className="text-[3vw] opacity-80">
-						Nobody drew a convincing <strong className="text-yellow-300">{wordLabel(round.wordId)}</strong> in time.
+					<p className="caps text-[13vw]">Jev wins.</p>
+					<p className="text-[2.6vw]">
+						Nobody drew a convincing <strong className="caps">{wordLabel(round.wordId)}</strong> in time.
 					</p>
 				</div>
-			)}
+			</div>
+		);
+	return (
+		<div className="fixed inset-0 z-30 bg-accent text-accent-ink">
+			<div className="h-full grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-[4vw] px-[6vw]">
+				<div className="flex flex-col gap-[1.5vw]">
+					<p className="text-[2.2vw] font-medium">Jev got it. It was a {wordLabel(round.wordId)}.</p>
+					<p className="caps text-[9vw]">{winner.name} wins.</p>
+					<Avatar id={winner.avatarId} size={120} />
+				</div>
+				<div className="w-full max-w-[70vh] aspect-square bg-white border-2 border-ink shadow-[8px_8px_0_var(--color-ink)] rotate-[-1.5deg] overflow-hidden grid place-items-center">
+					{src ? (
+						<img src={src} alt={`${winner.name}'s winning drawing`} className="w-full h-full object-contain" />
+					) : (
+						<span className="text-muted text-[2vw]">No drawing</span>
+					)}
+				</div>
+			</div>
 		</div>
 	);
 }
 
-const PLACE_STYLE = {
-	1: { medal: "🥇", ring: "ring-yellow-300", order: "order-2", size: "w-[min(18vw,30vh)]" },
-	2: { medal: "🥈", ring: "ring-gray-300", order: "order-1", size: "w-[min(14vw,24vh)]" },
-	3: { medal: "🥉", ring: "ring-amber-600", order: "order-3", size: "w-[min(14vw,24vh)]" },
-} as const;
-
-/** Per-round results for the Screen: podium (1st/2nd/3rd) with drawings, peak probability, festive, cheaters, points. */
+/** Per-round results for the Screen: the podium (1st/2nd/3rd) with drawings, peak probability, festive, cheaters, points. */
 export function ResultsView({
 	result,
 	players,
@@ -187,57 +176,66 @@ export function ResultsView({
 	const cheaters = Object.entries(result.cheaterCounts)
 		.filter(([, n]) => n > 0)
 		.sort((a, b) => b[1] - a[1]);
+	const order = { 1: "order-2", 2: "order-1", 3: "order-3" } as const;
+	const width = { 1: "w-[min(20vw,34vh)]", 2: "w-[min(15vw,26vh)]", 3: "w-[min(15vw,26vh)]" } as const;
 	return (
-		<div className="flex flex-col items-center gap-[1.2vw] w-full">
+		<div className="flex flex-col items-center gap-[1.6vw] w-full">
 			<div className="text-center">
-				<p className="text-[2vw] opacity-80">
-					Round {result.number} of {totalRounds} · the word was
+				<p className="text-[1.6vw]">
+					Round {result.number} of {totalRounds}. The word was
 				</p>
-				<p className="text-[3.6vw] font-black text-yellow-300 leading-tight">{wordLabel(result.wordId)}</p>
-				{result.jevWins && <p className="text-[2.6vw] font-black">Jev wins this one 🎄</p>}
+				<h2 className="caps text-[5vw] max-w-none">{wordLabel(result.wordId)}</h2>
+				{result.jevWins && <p className="caps text-[2.4vw] text-accent-2">Jev wins this one.</p>}
 			</div>
 			{result.placements.length === 0 ? (
-				<p className="text-[2.4vw] opacity-70">No drawings got anywhere near. Jev is unimpressed.</p>
+				<p className="text-[2vw] text-muted">No drawing got anywhere near. Jev is unimpressed.</p>
 			) : (
-				<ol className="flex items-end justify-center gap-[2vw]">
+				<ol className="flex items-end justify-center gap-[2.5vw]">
 					{result.placements.map((pl) => {
 						const p = byId.get(pl.playerId);
-						const st = PLACE_STYLE[pl.place];
 						const src = snapshots[pl.playerId];
+						const cheats = result.cheaterCounts[pl.playerId] ?? 0;
 						return (
-							<li key={pl.playerId} className={`${st.order} ${st.size} flex flex-col items-center gap-[0.8vw]`}>
-								<span className="text-[3vw] leading-none">{st.medal}</span>
-								<div
-									className={`w-full aspect-square bg-white rounded-[1.2vw] overflow-hidden ring-[0.4vw] ${st.ring} shadow-2xl grid place-items-center`}
-								>
+							<li key={pl.playerId} className={`${order[pl.place]} ${width[pl.place]} flex flex-col gap-[0.8vw]`}>
+								<div className="relative w-full aspect-square bg-white border-2 border-ink shadow-card overflow-hidden grid place-items-center">
 									{src ? (
 										<img src={src} alt={`${p?.name ?? "Player"}'s drawing`} className="w-full h-full object-contain" />
 									) : (
-										<span className="text-green-950/30 text-[1.6vw] font-bold">No drawing</span>
+										<span className="text-muted text-[1.4vw]">No drawing</span>
 									)}
-								</div>
-								<div className="flex items-center gap-[0.8vw] max-w-full">
-									{p && <Avatar id={p.avatarId} size={56} />}
-									<span className="text-[2.2vw] font-black truncate">{p?.name ?? "?"}</span>
-								</div>
-								<div className="flex flex-col items-center text-[1.6vw] leading-snug">
-									<span>
-										Best <strong className="text-yellow-300">{pct(pl.peakProbability)}</strong>
+									<span
+										className={`caps absolute left-0 top-0 px-[0.6vw] py-[0.3vw] text-[2.4vw] border-r-2 border-b-2 border-ink ${pl.place === 1 ? "bg-accent" : "bg-paper"}`}
+									>
+										{pl.place}
 									</span>
-									<FestiveScore value={result.festive[pl.playerId] ?? 0} />
-									{(result.cheaterCounts[pl.playerId] ?? 0) > 0 && (
-										<span className="text-red-300">🚫 ×{result.cheaterCounts[pl.playerId]}</span>
-									)}
-									<span className="text-[2.4vw] font-black text-green-300">+{pl.points} pts</span>
 								</div>
+								<div className="flex items-center gap-[0.6vw] min-w-0">
+									{p && <Avatar id={p.avatarId} size={44} />}
+									<span className="caps text-[2vw] truncate">{p?.name ?? "?"}</span>
+									<span className="caps text-[2vw] ml-auto tabular-nums">+{pl.points}</span>
+								</div>
+								<dl className="grid grid-cols-[auto_1fr] gap-x-[0.8vw] text-[1.2vw] border-t-2 border-accent-2 pt-[0.4vw]">
+									<dt className="text-muted">Best guess</dt>
+									<dd className="tabular-nums">{pct(pl.peakProbability)}</dd>
+									<dt className="text-muted">Festive</dt>
+									<dd className="tabular-nums">
+										{Math.round(result.festive[pl.playerId] ?? 0)} of {FESTIVE_MAX}
+									</dd>
+									{cheats > 0 && (
+										<>
+											<dt className="text-accent-2">Cheater flashes</dt>
+											<dd className="text-accent-2 tabular-nums">{cheats}</dd>
+										</>
+									)}
+								</dl>
 							</li>
 						);
 					})}
 				</ol>
 			)}
 			{cheaters.length > 0 && (
-				<p className="text-[1.8vw] bg-red-700/60 rounded-full px-[2vw] py-[0.5vw]">
-					🚫 Cheater flashes: {cheaters.map(([id, n]) => `${byId.get(id)?.name ?? "?"} ×${n}`).join(" · ")}
+				<p className="text-[1.5vw] bg-accent-2 text-paper px-[1.6vw] py-[0.4vw]">
+					Cheater flashes: {cheaters.map(([id, n]) => `${byId.get(id)?.name ?? "?"} ${n}`).join(", ")}
 				</p>
 			)}
 		</div>
@@ -249,7 +247,7 @@ export function standings(players: readonly Player[]): Player[] {
 	return [...players].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }
 
-/** Compact total-score table for a corner of the Screen between rounds. Shows this round's points as `+n`. */
+/** Compact total-score table for a corner of the Screen between rounds, ruled rows. Shows this round's points as `+n`. */
 export function ScoreBoard({
 	players,
 	result,
@@ -261,16 +259,21 @@ export function ScoreBoard({
 }) {
 	const gained = new Map(result?.placements.map((pl) => [pl.playerId, pl.points]));
 	return (
-		<aside className={`bg-white/10 rounded-[1vw] p-[0.8vw] flex flex-col gap-[0.4vw] ${className}`}>
-			<h2 className="text-[1.3vw] font-bold opacity-80">Leaderboard</h2>
-			<ol className="flex flex-col gap-[0.3vw]">
+		<aside className={`well bg-paper p-[0.9vw] flex flex-col gap-[0.4vw] ${className}`}>
+			<h2 className="caps text-[1.6vw]">Leaderboard</h2>
+			<ol className="flex flex-col">
 				{standings(players).map((p, i) => (
-					<li key={p.id} className="flex items-center gap-[0.5vw] text-[1.2vw]">
-						<span className="font-black w-[1.6vw] text-right">{i + 1}</span>
+					<li
+						key={p.id}
+						className="flex items-center gap-[0.5vw] text-[1.15vw] py-[0.3vw] border-t-2 border-accent-2 first:border-t-0"
+					>
+						<span className="caps w-[1.4vw] text-right tabular-nums">{i + 1}</span>
 						<Avatar id={p.avatarId} size={24} />
-						<span className="font-bold truncate flex-1">{p.name}</span>
-						{gained.get(p.id) ? <span className="text-green-300 text-[1vw]">+{gained.get(p.id)}</span> : null}
-						<span className="font-black text-yellow-300 tabular-nums">{p.score}</span>
+						<span className="font-medium truncate flex-1">{p.name}</span>
+						{gained.get(p.id) ? (
+							<span className="text-accent-2 text-[0.95vw] tabular-nums">+{gained.get(p.id)}</span>
+						) : null}
+						<span className="caps tabular-nums">{p.score}</span>
 					</li>
 				))}
 			</ol>
@@ -278,31 +281,33 @@ export function ScoreBoard({
 	);
 }
 
-/** Final standings after the last round: top 3 big, everyone else below. */
+/** Final standings after the last round: the winner on the mustard field, everyone else in ruled rows. */
 export function FinalStandings({ room }: { room: Room }) {
 	const rows = standings(room.players);
 	const [first, ...rest] = rows;
 	return (
-		<div className="flex flex-col items-center gap-[2vw] w-full">
-			<p className="text-[3vw] font-black">🏆 Final standings</p>
+		<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-[4vw] w-full max-w-[90vw] items-center">
 			{first && (
-				<div className="flex flex-col items-center gap-[0.8vw]">
-					<Avatar id={first.avatarId} size={160} />
-					<p className="text-[6vw] font-black text-yellow-300 leading-none">{first.name}</p>
-					<p className="text-[2.6vw] font-bold">{first.score} pts</p>
+				<div className="well bg-accent p-[3vw] flex flex-col gap-[1vw]">
+					<p className="text-[1.8vw] font-medium">Game over. The winner is</p>
+					<div className="flex items-center gap-[1.5vw] min-w-0">
+						<Avatar id={first.avatarId} size={110} />
+						<p className="caps text-[7vw] truncate">{first.name}</p>
+					</div>
+					<p className="caps text-[3vw] tabular-nums">{first.score} points</p>
+					<p className="text-[1.6vw]">Merry Christmas from Jev.</p>
 				</div>
 			)}
-			<ol className="grid grid-cols-2 gap-x-[3vw] gap-y-[0.8vw] w-[70vw]">
+			<ol className="flex flex-col">
 				{rest.map((p, i) => (
-					<li key={p.id} className="flex items-center gap-[1vw] bg-white/10 rounded-[1vw] px-[1.2vw] py-[0.6vw]">
-						<span className="text-[2.2vw] font-black w-[3vw] text-right">{i + 2}</span>
-						<Avatar id={p.avatarId} size={52} />
-						<span className="text-[2.2vw] font-bold truncate flex-1">{p.name}</span>
-						<span className="text-[2.2vw] font-black text-yellow-300">{p.score}</span>
+					<li key={p.id} className="flex items-center gap-[1vw] py-[0.6vw] border-t-2 border-accent-2 first:border-t-0">
+						<span className="caps text-[2.4vw] w-[3vw] text-right tabular-nums">{i + 2}</span>
+						<Avatar id={p.avatarId} size={48} />
+						<span className="text-[2vw] font-medium truncate flex-1">{p.name}</span>
+						<span className="caps text-[2.4vw] tabular-nums">{p.score}</span>
 					</li>
 				))}
 			</ol>
-			<p className="text-[1.8vw] opacity-70">Merry Christmas from Jev 🎅</p>
 		</div>
 	);
 }

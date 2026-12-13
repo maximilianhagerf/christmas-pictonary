@@ -2,29 +2,21 @@ import { navigate, useRoute } from "./router";
 import { Join } from "./views/Join";
 import { Screen } from "./views/Screen";
 
-/** Landing: Join (Player) or Create (Screen). */
+/** Landing: Join (Player, on a phone) or Create (Screen, on the projector laptop). */
 function Landing() {
 	return (
-		<main className="min-h-dvh grid place-items-center bg-green-900 text-white text-center p-8">
-			<div className="flex flex-col items-center gap-10 w-full max-w-md">
-				<h1 className="text-5xl font-black leading-tight">🎄 Christmas Pictionary</h1>
-				<div className="flex flex-col gap-4 w-full">
-					<button
-						type="button"
-						onClick={() => navigate("/join")}
-						className="rounded-2xl bg-red-600 hover:bg-red-500 py-6 text-3xl font-bold shadow-xl"
-					>
+		<main className="min-h-dvh grid place-items-center p-6">
+			<div className="flex flex-col gap-8 w-full max-w-md">
+				<h1 className="caps text-7xl sm:text-8xl max-w-none">Christmas Pictionary.</h1>
+				<div className="flex flex-col gap-4">
+					<button type="button" onClick={() => navigate("/join")} className="btn btn-primary text-4xl min-h-20">
 						Join
 					</button>
-					<button
-						type="button"
-						onClick={() => navigate("/screen")}
-						className="rounded-2xl bg-white/15 hover:bg-white/25 py-6 text-3xl font-bold shadow-xl"
-					>
+					<button type="button" onClick={() => navigate("/screen")} className="btn text-4xl min-h-20">
 						Create
 					</button>
 				</div>
-				<p className="text-sm opacity-70">Create on the projector laptop. Join on your phone.</p>
+				<p className="text-muted">Create on the projector laptop. Join on your phone.</p>
 			</div>
 		</main>
 	);

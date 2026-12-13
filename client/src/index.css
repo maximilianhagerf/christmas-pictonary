@@ -1,1 +1,125 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: Carnival (deal 2/3, seed christmas-party-drawing-game-1c10·6586721f·2026-12-12·r0) · redesign: full
+ * nav: kept (top bar per screen, no sidebar) · signature: the live grid of drawings, each tile pinned up on a hard ink shadow · states: connecting, reconnecting, empty lobby, outage, cheater, round end, results, final · carnival: cold-snap
+ * axes: light/display-heavy/chromatic-yellow · posture: full-palette · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: P, a party game wants loud; took the poster capitals and the two competing fields (mustard for winning, oxblood for Jev and cheaters) instead of soft festive colour */
+/* Hallmark · answered 30a: avatars are the Player's chosen identity from the Contract (emoji on its own gradient), content not an icon; every other emoji is gone */
+/* Hallmark · answered 48: avatar gradients come from the Contract's avatar data as inline styles, not page colour */
+/* Hallmark · waive 39b · Screen controls sized in vw, phone controls 56px and up · a projector read across a room and thumbs at a party need bigger targets than app UI */
+/* Hallmark · waive 23 · lobby mustard half and the win field · full-palette posture: the accent is a whole field by design in Carnival */
+/* Hallmark · reworded "Players 0/10" to "Players" + "0 of 10" · 63 names the slash meta; reworded "🎄 Join the game" to "Join the game." · 30a; reworded "🎄 Christmas Pictionary" to "Christmas Pictionary." · 30a */
+/* Hallmark · dismissed kept image · the lobby QR is a data URL generated per Room code, so it differs every run */
 @import "tailwindcss";
+@import "./tokens.css";
+@import "./base.css" layer(base);
+
+@layer base {
+	body {
+		caret-color: var(--color-ink);
+	}
+	input {
+		caret-color: var(--color-ink);
+	}
+}
+
+@layer components {
+	/* Buttons: the Carnival pair. Display capitals on a hard ink shadow; hover swaps colour, active presses. */
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4em;
+		min-height: 48px;
+		padding: var(--space-sm) var(--space-lg);
+		border: var(--rule-bar) solid var(--color-ink);
+		border-radius: var(--radius-pill);
+		box-shadow: var(--shadow-card);
+		background: var(--color-paper);
+		color: var(--color-ink);
+		font-family: var(--font-display);
+		font-weight: 800;
+		line-height: 1;
+		text-transform: uppercase;
+		letter-spacing: var(--tracking-display);
+		white-space: nowrap;
+		cursor: pointer;
+		transition:
+			background-color var(--dur-short) var(--ease-out),
+			box-shadow var(--dur-micro) var(--ease-out),
+			transform var(--dur-micro) var(--ease-out);
+	}
+	.btn:hover {
+		background: var(--color-paper-2);
+	}
+	.btn:active {
+		box-shadow: 1px 1px 0 var(--color-ink);
+		transform: translate(3px, 3px);
+	}
+	.btn:focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 3px;
+	}
+	.btn:disabled {
+		background: var(--color-paper-2);
+		color: var(--color-muted);
+		border-color: var(--color-muted);
+		box-shadow: none;
+		transform: none;
+		cursor: not-allowed;
+	}
+	.btn-primary {
+		background: var(--color-accent);
+		color: var(--color-accent-ink);
+	}
+	.btn-primary:hover {
+		background: color-mix(in oklab, var(--color-accent) 85%, var(--color-ink));
+	}
+	/* Text link button: ink, underlined in the second accent. */
+	.link {
+		color: var(--color-ink);
+		text-decoration: underline;
+		text-decoration-color: var(--color-accent-2);
+		text-decoration-thickness: 2px;
+		text-underline-offset: 0.2em;
+		cursor: pointer;
+	}
+	.link:hover {
+		color: var(--color-accent-2);
+	}
+	.link:focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 3px;
+	}
+	/* A well: flat fill, ink border, hard shadow. */
+	.well {
+		border: var(--rule-bar) solid var(--color-ink);
+		border-radius: var(--radius-card);
+		box-shadow: var(--shadow-card);
+		background: var(--color-paper-2);
+	}
+	/* Text input: ink border on paper, no shadow. */
+	.field {
+		border: var(--rule-bar) solid var(--color-ink);
+		border-radius: var(--radius-card);
+		background: var(--color-paper);
+		color: var(--color-ink);
+	}
+	.field::placeholder {
+		color: color-mix(in oklab, var(--color-ink) 25%, var(--color-paper));
+	}
+	.field:focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 2px;
+	}
+	/* Display capitals for heads, the Word, figures. */
+	.caps {
+		font-family: var(--font-display);
+		font-weight: 800;
+		text-transform: uppercase;
+		letter-spacing: var(--tracking-display);
+		line-height: 1;
+	}
+	.halftone {
+		background-image: radial-gradient(var(--color-ink) 1.5px, transparent 1.5px);
+		background-size: 12px 12px;
+	}
+}

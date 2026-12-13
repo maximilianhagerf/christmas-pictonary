@@ -15,12 +15,16 @@ import { DrawingCanvas } from "./DrawingCanvas";
 import { GuessLabel } from "./GuessLabel";
 import { Countdown, standings } from "./Round";
 
-/** Centered message card for non-drawing states. */
+/** "1st", "2nd", "3rd", "4th"… */
+function ordinal(n: number): string {
+	const suffix = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
+	return `${n}${suffix}`;
+}
+
+/** Centered message well for non-drawing states. */
 function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
 	return (
-		<div
-			className={`flex-1 flex flex-col items-center justify-center gap-3 text-center bg-white/10 rounded-2xl p-6 ${className}`}
-		>
+		<div className={`well flex-1 flex flex-col items-center justify-center gap-3 text-center p-6 ${className}`}>
 			{children}
 		</div>
 	);
@@ -56,9 +60,8 @@ export function PlayerStage({
 	if (room?.phase === "round" && round && me?.waiting) {
 		return (
 			<Card className={className}>
-				<p className="text-4xl">👀</p>
-				<p className="text-2xl font-black">Round {round.number} in progress</p>
-				<p className="opacity-80">Watch the big screen. You join next round!</p>
+				<h2 className="caps text-4xl">Round {round.number} is on.</h2>
+				<p>Watch the big screen. You join next round.</p>
 				<Countdown round={round} className="text-5xl" />
 			</Card>
 		);
@@ -70,9 +73,7 @@ export function PlayerStage({
 		return (
 			<>
 				<div className={`${className} flex items-center justify-between gap-3`}>
-					<p className="text-3xl font-black text-yellow-300 leading-tight truncate min-w-0">
-						{wordLabel(round.wordId)}
-					</p>
+					<p className="caps text-4xl truncate min-w-0">{wordLabel(round.wordId)}</p>
 					<Countdown round={round} className="text-4xl" />
 				</div>
 				<div className={className}>
@@ -84,12 +85,16 @@ export function PlayerStage({
 						disabled={offline || ended}
 					/>
 				</div>
-				<p className={`${className} text-2xl text-center bg-white/10 rounded-xl px-4 py-2`}>
+				<p
+					className={`${className} text-xl text-center border-2 border-ink px-4 py-2 ${ended ? (winner ? "bg-accent" : "bg-accent-2 text-paper") : "bg-paper-2"}`}
+				>
 					{ended ? (
 						winner ? (
-							<strong>{winner.id === me?.id ? "🎉 You won the round!" : `🎉 ${winner.name} won!`}</strong>
+							<strong className="caps text-2xl">
+								{winner.id === me?.id ? "You won the round." : `${winner.name} won.`}
+							</strong>
 						) : (
-							<strong>Jev wins 🎄</strong>
+							<strong className="caps text-2xl">Jev wins.</strong>
 						)
 					) : (
 						<GuessLabel guess={me?.lastGuess} />
@@ -102,25 +107,24 @@ export function PlayerStage({
 	if (room?.phase === "results" && room.lastResult) {
 		const r = room.lastResult;
 		const mine = r.placements.find((pl) => pl.playerId === me?.id);
-		const medal = mine ? ["🥇", "🥈", "🥉"][mine.place - 1] : null;
 		return (
 			<Card className={className}>
-				<p className="opacity-80">
-					Round {r.number} · it was a <strong className="text-yellow-300">{wordLabel(r.wordId)}</strong>
+				<p>
+					Round {r.number}. It was a <strong>{wordLabel(r.wordId)}</strong>.
 				</p>
 				{mine ? (
 					<>
-						<p className="text-6xl">{medal}</p>
-						<p className="text-2xl font-black">+{mine.points} points</p>
-						<p className="opacity-80">Best guess {pct(mine.peakProbability)}</p>
+						<p className="caps text-8xl tabular-nums">{ordinal(mine.place)}</p>
+						<p className="caps text-3xl tabular-nums">+{mine.points} points</p>
+						<p className="text-muted">Best guess {pct(mine.peakProbability)}</p>
 					</>
 				) : (
-					<p className="text-2xl font-black">{r.jevWins ? "Jev wins 🎄" : "No podium this time"}</p>
+					<p className="caps text-4xl">{r.jevWins ? "Jev wins." : "No podium this time."}</p>
 				)}
 				{(r.cheaterCounts[me?.id ?? ""] ?? 0) > 0 && (
-					<p className="text-red-300">🚫 Caught writing ×{r.cheaterCounts[me?.id ?? ""]}</p>
+					<p className="text-accent-2 font-medium">Caught writing {r.cheaterCounts[me?.id ?? ""]} times</p>
 				)}
-				<p className="text-sm opacity-70 animate-pulse mt-4">Waiting for the next round…</p>
+				<p className="text-sm text-muted mt-4">Waiting for the next round…</p>
 			</Card>
 		);
 	}
@@ -129,21 +133,21 @@ export function PlayerStage({
 		const rank = standings(room.players).findIndex((p) => p.id === me?.id) + 1;
 		return (
 			<Card className={className}>
-				<p className="text-2xl font-black">🏆 Game over</p>
-				{rank > 0 && <p className="text-6xl font-black text-yellow-300">#{rank}</p>}
-				<p className="text-xl">{me?.score ?? 0} points</p>
-				<p className="opacity-80">Merry Christmas! 🎅</p>
+				<h2 className="caps text-4xl">Game over.</h2>
+				{rank > 0 && <p className="caps text-8xl tabular-nums">{ordinal(rank)}</p>}
+				<p className="caps text-3xl tabular-nums">{me?.score ?? 0} points</p>
+				<p>Merry Christmas.</p>
 			</Card>
 		);
 	}
 
 	return (
 		<Card className={className}>
-			<p className="text-2xl font-black">🎄 You're in!</p>
-			<p className="opacity-80 animate-pulse">Waiting for the host to start the round…</p>
+			<h2 className="caps text-5xl">You’re in.</h2>
+			<p>Waiting for the host to start the round…</p>
 			{me && room && (
 				<div className="mt-4 flex flex-col gap-2">
-					<p className="text-sm opacity-70">Tap to change your avatar</p>
+					<p className="text-sm text-muted">Tap to change your avatar</p>
 					<AvatarPicker
 						selected={me.avatarId}
 						taken={room.players.map((p) => p.avatarId)}

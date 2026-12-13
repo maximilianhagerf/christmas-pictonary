@@ -231,14 +231,14 @@ export function Join({ initialCode }: { initialCode: string }) {
 	if (step === "joined") {
 		const col = "w-full max-w-[min(100%,70dvh)]";
 		return (
-			<main className="h-dvh overflow-hidden overscroll-none bg-green-900 text-white p-3 flex flex-col items-center gap-3 select-none">
+			<main className="h-dvh overflow-hidden overscroll-none p-3 flex flex-col items-center gap-3 select-none">
 				<header className={`${col} flex items-center gap-3`}>
 					{me && <Avatar id={me.avatarId} size={44} />}
-					<p className="text-xl font-black truncate flex-1">{me?.name ?? name.trim()}</p>
-					{me && <span className="text-sm font-bold text-yellow-300">{me.score} pts</span>}
-					<span className="font-mono text-sm opacity-70">{code}</span>
+					<p className="caps text-2xl truncate flex-1">{me?.name ?? name.trim()}</p>
+					{me && <span className="caps text-xl tabular-nums">{me.score} pts</span>}
+					<span className="text-sm text-muted">{code}</span>
 				</header>
-				<OutageBanner show={!!room?.outage && room.phase === "round"} className={`${col} text-lg py-2`} />
+				<OutageBanner show={!!room?.outage && room.phase === "round"} className={`${col} text-base py-2`} />
 				<PlayerStage
 					room={room}
 					me={me}
@@ -250,7 +250,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 					className={col}
 				/>
 				{error && (
-					<p role="alert" className="text-center font-semibold bg-red-700 rounded-xl px-4 py-2">
+					<p role="alert" className="text-center font-medium bg-accent-2 text-paper px-4 py-2">
 						{error}
 					</p>
 				)}
@@ -261,18 +261,18 @@ export function Join({ initialCode }: { initialCode: string }) {
 	}
 
 	return (
-		<main className="min-h-dvh bg-green-900 text-white p-6 flex flex-col items-center justify-center">
+		<main className="min-h-dvh p-6 flex flex-col items-center justify-center">
 			<div className="w-full max-w-sm flex flex-col gap-6">
-				<button type="button" onClick={() => navigate("/")} className="self-start text-sm opacity-70 underline">
-					← Back
+				<button type="button" onClick={() => navigate("/")} className="link self-start text-sm">
+					Back
 				</button>
-				<h1 className="text-3xl font-black text-center">🎄 Join the game</h1>
+				<h1 className="caps text-6xl">Join the game.</h1>
 
-				{step === "code" && busy && resume && <p className="text-center text-xl animate-pulse">Rejoining…</p>}
+				{step === "code" && busy && resume && <p className="text-xl">Rejoining…</p>}
 
 				{step === "code" && !(busy && resume) && (
 					<form onSubmit={submitCode} className="flex flex-col gap-4">
-						<label htmlFor="code" className="text-lg font-semibold text-center">
+						<label htmlFor="code" className="font-medium">
 							Room code
 						</label>
 						<input
@@ -292,12 +292,12 @@ export function Join({ initialCode }: { initialCode: string }) {
 							// biome-ignore lint/a11y/noAutofocus: single-field step
 							autoFocus
 							placeholder="ABCD"
-							className="text-center font-mono font-black text-5xl tracking-[0.3em] uppercase rounded-xl bg-white text-green-950 py-4 placeholder:text-green-950/20"
+							className="field caps text-center text-6xl tracking-[0.2em] py-3"
 						/>
 						<button
 							type="submit"
 							disabled={busy || offline || code.length !== ROOM_CODE_LENGTH}
-							className="rounded-xl bg-red-600 py-4 text-2xl font-bold disabled:opacity-40"
+							className="btn btn-primary text-3xl min-h-14"
 						>
 							{busy ? "Checking…" : "Next"}
 						</button>
@@ -306,10 +306,10 @@ export function Join({ initialCode }: { initialCode: string }) {
 
 				{step === "name" && (
 					<form onSubmit={submitName} className="flex flex-col gap-4">
-						<p className="text-center opacity-80">
-							Room <span className="font-mono font-bold">{code}</span>
+						<p className="text-muted">
+							Room <span className="font-medium text-ink">{code}</span>
 						</p>
-						<label htmlFor="name" className="text-lg font-semibold text-center">
+						<label htmlFor="name" className="font-medium">
 							Your name
 						</label>
 						<input
@@ -321,12 +321,12 @@ export function Join({ initialCode }: { initialCode: string }) {
 							// biome-ignore lint/a11y/noAutofocus: single-field step
 							autoFocus
 							placeholder="Rudolph"
-							className="text-center text-3xl font-bold rounded-xl bg-white text-green-950 py-4 placeholder:text-green-950/20"
+							className="field text-3xl font-medium px-4 py-3"
 						/>
-						<p className="text-right text-xs opacity-60">
+						<p className="text-right text-sm text-muted -mt-2">
 							{name.length}/{NAME_MAX}
 						</p>
-						<p className="text-lg font-semibold text-center">Pick your avatar</p>
+						<p className="font-medium">Pick your avatar</p>
 						<AvatarPicker
 							selected={chosenAvatar ?? null}
 							taken={taken}
@@ -339,7 +339,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 						<button
 							type="submit"
 							disabled={busy || offline || name.length === 0}
-							className="rounded-xl bg-red-600 py-4 text-2xl font-bold disabled:opacity-40"
+							className="btn btn-primary text-3xl min-h-14"
 						>
 							{busy ? "Joining…" : "Continue"}
 						</button>
@@ -349,7 +349,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 								setStep("code");
 								setError(null);
 							}}
-							className="text-sm opacity-70 underline"
+							className="link text-sm self-start"
 						>
 							Different room
 						</button>
@@ -357,7 +357,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 				)}
 
 				{error && (
-					<p role="alert" className="text-center font-semibold bg-red-700 rounded-xl px-4 py-3">
+					<p role="alert" className="font-medium bg-accent-2 text-paper px-4 py-3">
 						{error}
 					</p>
 				)}

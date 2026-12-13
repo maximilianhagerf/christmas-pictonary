@@ -83,12 +83,13 @@ export function CanvasGrid({
 }: {
 	players: readonly Player[];
 	snapshots: Record<string, string>;
-	/** Players currently flashing 🚫 CHEATER (red tile). */
+	/** Players currently flashing the cheater flash (oxblood tile). */
 	flashing?: ReadonlySet<string>;
 }) {
 	const [ref, box] = useBoxSize<HTMLDivElement>();
 	const gap = Math.round(Math.min(box.width, box.height) * 0.015);
-	const { cols, size } = bestGrid(players.length, box.width, box.height, gap);
+	// Leave room for the hard shadow on the right and bottom edge.
+	const { cols, size } = bestGrid(players.length, box.width - 12, box.height - 12, gap);
 	return (
 		<div ref={ref} className="h-full w-full min-h-0 overflow-hidden">
 			{size > 0 && (
@@ -105,39 +106,40 @@ export function CanvasGrid({
 	);
 }
 
-/** One square drawing tile with avatar, name and Jev's guess overlaid at the bottom. */
+/**
+ * One square drawing tile, pinned up like a print: white paper, ink border, hard ink shadow, an ink strip with
+ * avatar, name and Jev's guess. Offline Players fade; a cheater flash turns the tile oxblood.
+ */
 function Tile({ player: p, src, size, cheat }: { player: Player; src?: string; size: number; cheat: boolean }) {
 	const font = Math.max(12, Math.round(size * 0.045));
+	const shadow = Math.max(3, Math.round(size * 0.012));
 	return (
 		<li
-			className={`relative bg-white rounded-[3%] overflow-hidden shadow-xl ${cheat ? "ring-[6px] ring-red-600 animate-pulse" : ""} ${p.connected ? "" : "opacity-40"}`}
-			style={{ width: size, height: size }}
+			className={`relative bg-white border-2 border-ink rounded-card overflow-hidden ${p.connected ? "" : "opacity-40"}`}
+			style={{ width: size, height: size, boxShadow: `${shadow}px ${shadow}px 0 var(--color-ink)` }}
 		>
 			{src ? (
 				<img src={src} alt={`${p.name}'s drawing`} className="w-full h-full object-contain" />
 			) : (
-				<span
-					className="absolute inset-0 grid place-items-center text-green-950/30 font-bold"
-					style={{ fontSize: font }}
-				>
+				<span className="absolute inset-0 grid place-items-center text-muted" style={{ fontSize: font }}>
 					No drawing yet
 				</span>
 			)}
 			{cheat && (
 				<span
-					className="absolute inset-0 grid place-items-center bg-red-600/70 text-white font-black"
-					style={{ fontSize: font * 2 }}
+					className="caps absolute inset-0 grid place-items-center bg-accent-2/85 text-paper"
+					style={{ fontSize: font * 2.6 }}
 				>
-					🚫 CHEATER
+					Cheater
 				</span>
 			)}
 			<div
-				className="absolute inset-x-0 bottom-0 flex items-center gap-[0.5em] bg-green-950/80 text-white px-[0.6em] py-[0.35em]"
+				className="absolute inset-x-0 bottom-0 flex items-center gap-[0.5em] bg-ink text-paper px-[0.6em] py-[0.35em]"
 				style={{ fontSize: font }}
 			>
 				<Avatar id={p.avatarId} size={Math.round(font * 1.8)} />
-				<span className="font-bold truncate shrink-0 max-w-[40%]">{p.name}</span>
-				<GuessLabel guess={p.lastGuess} className="truncate ml-auto opacity-90" />
+				<span className="font-medium truncate shrink-0 max-w-[40%]">{p.name}</span>
+				<GuessLabel guess={p.lastGuess} className="truncate ml-auto" />
 			</div>
 		</li>
 	);

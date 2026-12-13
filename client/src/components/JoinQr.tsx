@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
+import { CloseIcon } from "./ui";
 
 /** QR code for `url` on a white card (phones scan it to join). Renders nothing until generated. */
 export function JoinQr({ url, className = "" }: { url: string; className?: string }) {
@@ -14,7 +15,13 @@ export function JoinQr({ url, className = "" }: { url: string; className?: strin
 		};
 	}, [url]);
 	if (!src) return null;
-	return <img src={src} alt={`QR code to join: ${url}`} className={`rounded-[1vw] bg-white p-[0.6vw] ${className}`} />;
+	return (
+		<img
+			src={src}
+			alt={`QR code to join: ${url}`}
+			className={`bg-white p-[0.6vw] border-2 border-ink shadow-card ${className}`}
+		/>
+	);
 }
 
 /** Small QR icon (four corner squares), `currentColor`. */
@@ -44,20 +51,20 @@ export function QrModal({ url, code, onClose }: { url: string; code: string; onC
 				type="button"
 				aria-label="Close"
 				onClick={onClose}
-				className="absolute inset-0 bg-black/70 backdrop-blur-sm cursor-default"
+				className="absolute inset-0 bg-ink/80 cursor-default"
 			/>
-			<div className="relative flex flex-col items-center gap-[1vw] rounded-[2vw] bg-green-900 p-[3vw] text-white shadow-2xl">
+			<div className="well bg-paper relative flex flex-col items-center gap-[1.2vw] p-[3vw]">
 				<button
 					type="button"
 					onClick={onClose}
 					aria-label="Close"
-					className="absolute right-[1vw] top-[0.6vw] text-[2vw] opacity-70 hover:opacity-100"
+					className="absolute right-[0.8vw] top-[0.8vw] p-[0.4vw] hover:text-accent-2 focus-visible:outline-3 focus-visible:outline-focus"
 				>
-					✕
+					<CloseIcon className="w-[2vw] h-[2vw]" />
 				</button>
-				<p className="text-[2.2vw] font-bold">Scan to join</p>
+				<h2 className="caps text-[3vw] max-w-none">Scan to join.</h2>
 				<JoinQr url={url} className="w-[min(28vw,55vh)] h-[min(28vw,55vh)]" />
-				<p className="font-mono font-black tracking-[0.15em] text-[6vw] leading-none">{code}</p>
+				<p className="caps text-[6vw] tracking-[0.08em]">{code}</p>
 			</div>
 		</div>
 	);

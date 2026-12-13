@@ -47,11 +47,7 @@ export function ConnectionOverlay({
 	if (status === "open") return null;
 	const label = status === "connecting" ? "Connecting…" : "Connection lost. Retrying…";
 	const button = (
-		<button
-			type="button"
-			onClick={onReconnect}
-			className="rounded-full bg-white text-green-950 font-black px-5 py-2 shadow-lg active:scale-95"
-		>
+		<button type="button" onClick={onReconnect} className="btn btn-primary text-xl">
 			Reconnect now
 		</button>
 	);
@@ -59,20 +55,17 @@ export function ConnectionOverlay({
 		return (
 			<div
 				role="status"
-				className="fixed bottom-[1.5vw] right-[1.5vw] z-50 flex items-center gap-4 rounded-2xl bg-red-700 px-5 py-3 text-white shadow-2xl"
+				className="fixed bottom-[1.5vw] right-[1.5vw] z-50 flex items-center gap-4 bg-accent-2 text-paper border-2 border-ink shadow-card px-5 py-3"
 			>
-				<span className="font-bold animate-pulse">{label}</span>
+				<span className="font-medium">{label}</span>
 				{button}
 			</div>
 		);
 	return (
-		<div
-			role="status"
-			className="fixed inset-0 z-50 grid place-items-center bg-green-950/80 backdrop-blur-sm text-white p-6"
-		>
+		<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-ink/90 text-paper p-6">
 			<div className="flex flex-col items-center gap-4 text-center">
-				<p className="text-2xl font-black animate-pulse">{label}</p>
-				<p className="opacity-80">Your drawing and points are safe.</p>
+				<p className="caps text-4xl">{label}</p>
+				<p>Your drawing and points are safe.</p>
 				{button}
 			</div>
 		</div>

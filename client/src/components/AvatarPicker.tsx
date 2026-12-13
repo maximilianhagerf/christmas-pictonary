@@ -1,7 +1,7 @@
 import { AVATAR_IDS, type AvatarId } from "@xmas/shared";
 import { Avatar } from "./Avatar";
 
-/** Grid of the 10 avatars. Taken ones are faded and disabled; the selected one gets a ring. */
+/** Grid of the 10 avatars. Taken ones are faded and disabled; the selected one sits on a mustard tile. */
 export function AvatarPicker({
 	selected,
 	taken,
@@ -28,7 +28,7 @@ export function AvatarPicker({
 						aria-label={`Avatar ${id}${isTaken ? " (taken)" : ""}`}
 						disabled={disabled || isTaken}
 						onClick={() => onPick(id)}
-						className={`rounded-full p-1 transition ${isSelected ? "ring-4 ring-yellow-300 scale-110" : ""} ${isTaken ? "opacity-20 grayscale" : "active:scale-95"}`}
+						className={`rounded-card border-2 p-1 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-focus ${isSelected ? "border-ink bg-accent shadow-card" : "border-transparent"} ${isTaken ? "opacity-25 grayscale" : "hover:bg-paper-2"}`}
 					>
 						<Avatar id={id} size={size} />
 					</button>
