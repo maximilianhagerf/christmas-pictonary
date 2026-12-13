@@ -1,4 +1,4 @@
-import { AVATAR_IDS, type AvatarId } from "@xmas/shared";
+import { AVATAR_IDS, AVATARS, type AvatarId } from "@xmas/shared";
 import { Avatar } from "./Avatar";
 import { Button } from "./ui";
 
@@ -27,7 +27,7 @@ export function AvatarPicker({
 						size="icon"
 						variant={isSelected ? "primary" : "secondary"}
 						aria-pressed={isSelected}
-						aria-label={`Avatar ${id}${isTaken ? " (taken)" : ""}`}
+						aria-label={`${AVATARS.find((a) => a.id === id)?.name ?? id}${isTaken ? " (taken)" : ""}`}
 						disabled={disabled || isTaken}
 						onClick={() => onPick(id)}
 						className={isTaken ? "opacity-25 grayscale" : ""}

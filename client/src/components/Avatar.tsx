@@ -1,20 +1,15 @@
 import { AVATARS, type AvatarId } from "@xmas/shared";
 
-/** Round avatar: smiley on its gradient. `size` in px. */
+/** Round avatar: the character's face on its flat palette circle, ink rim. `size` in px. Decorative (aria-hidden). */
 export function Avatar({ id, size = 64 }: { id: AvatarId; size?: number }) {
 	const a = AVATARS.find((x) => x.id === id) ?? AVATARS[0];
 	return (
 		<div
-			className="grid place-items-center rounded-full shrink-0 border-2 border-ink"
-			style={{
-				width: size,
-				height: size,
-				fontSize: size * 0.6,
-				background: `linear-gradient(135deg, ${a.from}, ${a.to})`,
-			}}
+			className="grid place-items-center rounded-full shrink-0 border-2 border-ink overflow-hidden"
+			style={{ width: size, height: size, background: a.color }}
 			aria-hidden
 		>
-			{a.emoji}
+			<img src={`/art/avatars/${a.id}.webp`} alt="" draggable={false} className="w-[90%] h-[90%] object-contain" />
 		</div>
 	);
 }

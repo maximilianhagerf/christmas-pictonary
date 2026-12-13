@@ -12,7 +12,7 @@ The hackathon "Carnival" look put the same hard ink shadow on buttons, drawing t
 
 - Adding a shadow to something that isn't a button, or a text link, breaks the one cue guests rely on: make it a Button or make it flat.
 - Tune motion in one place (`--float-duration`, `float-bob`, `float-sway`); don't give an element its own animation.
-- Art (`client/public/art/`) was generated to a shared style brief: flat vector, thick ink outline, the palette above, no text, transparent background. New art should follow it.
+- Art (`client/public/art/`) was generated to a shared style brief: flat vector, thick ink outline, the palette above, no text, transparent background. New art should follow it. Avatars are original Christmas character faces only (no Santa: he is the opponent), each on a flat palette circle, legible at 24 px.
 
 ## Considered options
 
