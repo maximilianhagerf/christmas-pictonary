@@ -30,7 +30,7 @@ Env (`.env`, git-ignored; see `.env.example`): `JEV_MOCK=1` (mock judge, no netw
 
 ## Lane rules (two agents, same folder, branch `develop`)
 
-- Edit only your lane's paths. Server lane: `server/ shared/` + root config (`package.json bun.lock tsconfig*.json biome.json Dockerfile fly.toml .dockerignore .gitignore .env.example README.md CLAUDE.md CONTEXT.md`). Client lane: `client/`.
+- Edit only your lane's paths. Server lane: `server/ shared/` + root config (`package.json bun.lock tsconfig*.json biome.json Dockerfile .dockerignore .gitignore .env.example README.md CLAUDE.md CONTEXT.md`). Client lane: `client/`.
 - Stage by explicit path only. Never `git add -A/.`, `commit -a`, `stash`, `reset`, `restore`, `checkout -- <file>`, `clean`, `rebase`, `pull`.
 - Push rejected → `git fetch origin develop && git merge --no-edit origin/develop`, push again.
 - Others' uncommitted files are work in progress: leave them alone.

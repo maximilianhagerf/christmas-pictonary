@@ -13,23 +13,19 @@ bun run check          # lint + typecheck + tests
 
 See `CLAUDE.md` for layout and conventions.
 
-## Deploy (Fly.io)
+## Deploy (Dokploy)
 
-Public URL: **https://christmas-pictionary-jev.fly.dev** (app `christmas-pictionary-jev`, region `fra`).
+Runs as one Docker container on our Dokploy (Hetzner), built from `Dockerfile`. Exactly 1 replica: room state lives in memory (ADR-0001). The API key is a Dokploy env var and never reaches the browser. A redeploy ends every running game: don't redeploy mid-party.
 
-Exactly 1 machine (room state lives in memory), `auto_stop_machines = false`. The API key is a Fly secret and never reaches the browser.
+Dokploy Application settings:
 
-```sh
-fly apps create christmas-pictionary-jev     # first time only, keeps fly.toml
-fly secrets set TYPESAFE_API_KEY=... JUDGE=jev-direct   # live judge: Jev direct (or OPENROUTER_API_KEY=... for Jev via OpenRouter)
-fly deploy --ha=false
-fly scale count 1                            # never more than one machine
-fly logs                                     # every Jev call is logged: {"jev":{room,playerId,status,latencyMs,tokens}}
-```
+- Source: this GitHub repo and branch. Build type: **Dockerfile** (`Dockerfile`, context `.`).
+- Environment: `TYPESAFE_API_KEY=...` and `JUDGE=jev-direct` (or `OPENROUTER_API_KEY=...` for Jev via OpenRouter). Mock mode (Jev down, disclose it): `JEV_MOCK=1`.
+- Domain: HTTPS on, container port **8080**. Traefik passes the `/ws` websocket through as is.
+- Health check (optional): `GET /health`.
+- Logs: every Jev call is logged as `{"jev":{room,playerId,status,latencyMs,tokens}}`.
 
-Mock mode on Fly (Jev down, disclose it): `fly secrets set JEV_MOCK=1`.
-
-Live judge: Jev direct from TypeSafe (`JUDGE=jev-direct`, model `jev-latest` unless `JEV_MODEL` is set; ADR-0002). Judge selection: `JEV_MOCK=1` → mock; `JUDGE=jev-direct` → Jev direct (`TYPESAFE_API_KEY`); otherwise `OPENROUTER_API_KEY` set → **Jev via OpenRouter** (`typesafe/jev-1.14`, override with `JEV_MODEL`); `JUDGE=gemini` → backup Gemini judge (`OPENROUTER_MODEL`, default `google/gemini-3.1-flash-lite`); only `TYPESAFE_API_KEY` → Jev direct from TypeSafe. Real cost comes from OpenRouter's `usage.cost`. Switch to the backup live without a deploy: `fly secrets set JUDGE=gemini` (undo: `fly secrets unset JUDGE`). See `docs/adr/`.
+Live judge: Jev direct from TypeSafe (`JUDGE=jev-direct`, model `jev-latest` unless `JEV_MODEL` is set; ADR-0002). Judge selection: `JEV_MOCK=1` → mock; `JUDGE=jev-direct` → Jev direct (`TYPESAFE_API_KEY`); otherwise `OPENROUTER_API_KEY` set → **Jev via OpenRouter** (`typesafe/jev-1.14`, override with `JEV_MODEL`); `JUDGE=gemini` → backup Gemini judge (`OPENROUTER_MODEL`, default `google/gemini-3.1-flash-lite`); only `TYPESAFE_API_KEY` → Jev direct from TypeSafe. Real cost comes from OpenRouter's `usage.cost`. Switch to the backup: set `JUDGE=gemini` in Dokploy and redeploy (undo: remove it). See `docs/adr/`.
 
 ## Run locally (UI feedback loop)
 
@@ -43,7 +39,7 @@ Check the image locally: `docker build -t xmas . && docker run --rm -e JEV_MOCK=
 
 ## Local backup run
 
-If venue wifi or Fly fails, run the same build on a laptop:
+If venue wifi or the server fails, run the same build on a laptop:
 
 ```sh
 bun install
