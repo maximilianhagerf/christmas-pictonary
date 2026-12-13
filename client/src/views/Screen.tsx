@@ -25,13 +25,18 @@ import { useGameSocket } from "../ws";
 /** localStorage key holding the host session (`{ code, token }`) for later reconnect. */
 export const SCREEN_SESSION_KEY = "xmas.screen";
 
+/** Round Word font size: 4.4vw, shrunk for long Words so they fit the centered column instead of truncating. */
+function wordSize(label: string): string {
+	return `min(4.4vw, ${(140 / Math.max(label.length, 1)).toFixed(2)}vw)`;
+}
+
 /**
  * Screen view (projector, host). On every (re)connect it Reconnects to its stored Room, or creates a new one
  * if there is none or it expired; a refresh keeps the game. **New game** (lobby / final) starts a fresh Room;
  * **Play again** (final) starts the next Game in this Room with the same Players.
  * Large type throughout so it reads from the back of the room. Phases:
  * - lobby: pine band on top; gold half with the QR (`/join/<CODE>`) and the code set huge; players; **Start round**.
- * - round: Word in the top-left corner, countdown top-right, every Player's live canvas filling the rest of the
+ * - round: Word centered on top, countdown top-right, every Player's live canvas filling the rest of the
  *   screen (no scrolling), outage band, cheater flashes; when the round ends: the winner on gold or "Santa wins" on red.
  * - results: pine band (round, room, QR, new game), podium, leaderboard in the corner, QR button (modal) so people can
  *   (re)join, **Next round**.
@@ -148,9 +153,15 @@ export function Screen() {
 		const drawers = players.filter((p) => !p.waiting);
 		return (
 			<main className="h-dvh overflow-hidden px-[1.2vw] py-[0.8vw] flex flex-col gap-[0.6vw]">
-				<header className="flex items-center justify-between gap-[2vw] shrink-0">
-					<h1 className="title text-[4.4vw] max-w-none truncate">{wordLabel(round.wordId)}</h1>
-					<Countdown round={round} className="text-[4.4vw]" />
+				{/* Word dead center: equal side columns, the countdown in the right one. */}
+				<header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-[2vw] shrink-0">
+					<h1
+						className="title max-w-[70vw] truncate text-center col-start-2"
+						style={{ fontSize: wordSize(wordLabel(round.wordId)) }}
+					>
+						{wordLabel(round.wordId)}
+					</h1>
+					<Countdown round={round} className="text-[4.4vw] justify-self-end" />
 				</header>
 				<OutageBanner show={room.outage} className="text-[1.6vw] py-[0.4vw] shrink-0" />
 				{errorBar}
