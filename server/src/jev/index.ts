@@ -27,11 +27,13 @@ export type JudgeKind = "mock" | "jev-openrouter" | "gemini" | "jev-typesafe";
 
 /**
  * Judge selection: `JEV_MOCK=1` → mock. `JUDGE=gemini` → Gemini (any OpenRouter vision model, `OPENROUTER_MODEL`).
- * `OPENROUTER_API_KEY` → Jev via OpenRouter (default). Only `TYPESAFE_API_KEY` → Jev direct from TypeSafe.
+ * `JUDGE=jev-direct` → Jev direct from TypeSafe (`TYPESAFE_API_KEY`). Otherwise `OPENROUTER_API_KEY` → Jev via
+ * OpenRouter (default); only `TYPESAFE_API_KEY` → Jev direct.
  */
 export function jevKind(env: Record<string, string | undefined> = process.env): JudgeKind {
 	if (env.JEV_MOCK === "1") return "mock";
 	if (env.JUDGE === "gemini") return "gemini";
+	if (env.JUDGE === "jev-direct") return "jev-typesafe";
 	return env.OPENROUTER_API_KEY || !env.TYPESAFE_API_KEY ? "jev-openrouter" : "jev-typesafe";
 }
 
@@ -46,8 +48,10 @@ export function createJevClient(
 	const kind = jevKind(env);
 	if (kind === "mock") return createMockJev(mock);
 	const stateHint = env.JEV_STATE_HINT === "1";
-	if (kind === "jev-typesafe")
-		return createRealJev({ apiKey: env.TYPESAFE_API_KEY ?? "", model: env.JEV_MODEL, stateHint });
+	if (kind === "jev-typesafe") {
+		if (!env.TYPESAFE_API_KEY) throw new Error("TYPESAFE_API_KEY missing; needed for JUDGE=jev-direct");
+		return createRealJev({ apiKey: env.TYPESAFE_API_KEY, model: env.JEV_MODEL, stateHint });
+	}
 	const apiKey = env.OPENROUTER_API_KEY;
 	if (!apiKey) throw new Error("OPENROUTER_API_KEY or TYPESAFE_API_KEY missing; set one or JEV_MOCK=1");
 	if (kind === "gemini") return createOpenRouterJev({ apiKey, model: env.OPENROUTER_MODEL });

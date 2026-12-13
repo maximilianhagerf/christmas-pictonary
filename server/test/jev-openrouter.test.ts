@@ -64,9 +64,11 @@ describe("OpenRouter Jev", () => {
 		expect(jevKind({ OPENROUTER_API_KEY: "k", TYPESAFE_API_KEY: "t" })).toBe("jev-openrouter");
 		expect(jevKind({ OPENROUTER_API_KEY: "k", JUDGE: "gemini" })).toBe("gemini");
 		expect(jevKind({ TYPESAFE_API_KEY: "t" })).toBe("jev-typesafe");
+		expect(jevKind({ OPENROUTER_API_KEY: "k", TYPESAFE_API_KEY: "t", JUDGE: "jev-direct" })).toBe("jev-typesafe");
 		expect(jevKind({ JEV_MOCK: "1", OPENROUTER_API_KEY: "k" })).toBe("mock");
 		expect(createJevClient({ OPENROUTER_API_KEY: "k" })).toBeDefined();
 		expect(() => createJevClient({})).toThrow(/OPENROUTER_API_KEY/);
 		expect(() => createJevClient({ JUDGE: "gemini" })).toThrow(/OPENROUTER_API_KEY/);
+		expect(() => createJevClient({ JUDGE: "jev-direct", OPENROUTER_API_KEY: "k" })).toThrow(/TYPESAFE_API_KEY/);
 	});
 });
