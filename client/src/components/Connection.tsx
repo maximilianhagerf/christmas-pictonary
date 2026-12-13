@@ -4,6 +4,7 @@
  * - `ConnectionOverlay`: shown while the socket is down; says it is reconnecting and offers **Reconnect now**.
  */
 import type { SocketStatus } from "../ws";
+import { Button } from "./ui";
 
 /** Stored session for Reconnect. Players also keep their `playerId`. */
 export type Session = { code: string; token: string; playerId?: string };
@@ -47,24 +48,24 @@ export function ConnectionOverlay({
 	if (status === "open") return null;
 	const label = status === "connecting" ? "Connecting…" : "Connection lost. Retrying…";
 	const button = (
-		<button type="button" onClick={onReconnect} className="btn btn-primary text-xl">
+		<Button variant="primary" onClick={onReconnect}>
 			Reconnect now
-		</button>
+		</Button>
 	);
 	if (variant === "screen")
 		return (
 			<div
 				role="status"
-				className="fixed bottom-[1.5vw] right-[1.5vw] z-50 flex items-center gap-4 bg-accent-2 text-paper border-2 border-ink shadow-card px-5 py-3"
+				className="fixed bottom-[1.5vw] right-[1.5vw] z-50 flex items-center gap-4 bg-accent-2 text-paper border-2 border-ink px-5 py-3"
 			>
-				<span className="font-medium">{label}</span>
+				<span className="font-semibold">{label}</span>
 				{button}
 			</div>
 		);
 	return (
 		<div role="status" className="fixed inset-0 z-50 grid place-items-center bg-ink/90 text-paper p-6">
 			<div className="flex flex-col items-center gap-4 text-center">
-				<p className="caps text-4xl">{label}</p>
+				<p className="title text-5xl">{label}</p>
 				<p>Your drawing and points are safe.</p>
 				{button}
 			</div>

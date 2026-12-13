@@ -8,11 +8,22 @@
 /* Hallmark · waive 23 · lobby mustard half and the win field · full-palette posture: the accent is a whole field by design in Carnival */
 /* Hallmark · reworded "Players 0/10" to "Players" + "0 of 10" · 63 names the slash meta; reworded "🎄 Join the game" to "Join the game." · 30a; reworded "🎄 Christmas Pictionary" to "Christmas Pictionary." · 30a */
 /* Hallmark · dismissed kept image · the lobby QR is a data URL generated per Room code, so it differs every run */
+/* Christmas restyle (2026-12-13), supersedes the Carnival notes above where they disagree:
+ * - Shadow means tappable: only buttons (.btn) carry the hard ink shadow; every clickable is a .btn. Panels, tiles,
+ *   canvas and QR are flat with an ink border. No coloured rules or divider lines; rows separate by spacing.
+ * - Pine green top band with the snow pattern and the garland (.band + .garland); snow-white ground; gold primary;
+ *   Christmas red only as a solid field with meaning (Santa wins, cheater, errors, last 10 s).
+ * - Type: Mountains of Christmas for titles and the Word (.title, h1-h3), Emilys Candy for buttons, timer, scores
+ *   and labels (.caps), Nunito for running text and names.
+ * - Button faces float gently (translate/rotate, so the hover/press transform still composes); the shadow stays put. */
 @import "tailwindcss";
 @import "./tokens.css";
 @import "./base.css" layer(base);
 
 @layer base {
+	:root {
+		--garland-h: clamp(40px, 3vw, 72px);
+	}
 	body {
 		caret-color: var(--color-ink);
 	}
@@ -22,79 +33,144 @@
 }
 
 @layer components {
-	/* Buttons: the Carnival pair. Display capitals on a hard ink shadow; hover swaps colour, active presses. */
+	/* Buttons (<Button>): a static ink shadow block (::before) behind a face (.btn-face). Hover, press and float
+	   slide the face toward the shadow with transform only, so nothing repaints and text stays crisp. */
 	.btn {
+		--btn-shift: 4px;
+		position: relative;
+		isolation: isolate;
+		display: inline-flex;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-ink);
+		font-family: var(--font-candy);
+		font-weight: 400;
+		line-height: 1;
+		text-transform: uppercase;
+		letter-spacing: 0.03em;
+		-webkit-text-stroke: 0.04em currentColor;
+		white-space: nowrap;
+		cursor: pointer;
+	}
+	.btn::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border-radius: var(--radius-pill);
+		background: var(--color-ink);
+		transform: translate(var(--btn-shift), var(--btn-shift));
+	}
+	.btn-face {
+		flex: 1;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		gap: 0.4em;
-		min-height: 48px;
-		padding: var(--space-sm) var(--space-lg);
+		padding: var(--btn-pad);
 		border: var(--rule-bar) solid var(--color-ink);
 		border-radius: var(--radius-pill);
-		box-shadow: var(--shadow-card);
-		background: var(--color-paper);
-		color: var(--color-ink);
-		font-family: var(--font-display);
-		font-weight: 800;
-		line-height: 1;
-		text-transform: uppercase;
-		letter-spacing: var(--tracking-display);
-		white-space: nowrap;
-		cursor: pointer;
+		background: var(--btn-bg);
 		transition:
-			background-color var(--dur-short) var(--ease-out),
-			box-shadow var(--dur-micro) var(--ease-out),
-			transform var(--dur-micro) var(--ease-out);
+			transform var(--dur-short) var(--ease-out),
+			background-color var(--dur-short) var(--ease-out);
 	}
-	.btn:hover {
-		background: var(--color-paper-2);
+	.btn-primary {
+		--btn-bg: var(--color-accent);
+		color: var(--color-accent-ink);
 	}
-	.btn:active {
-		box-shadow: 1px 1px 0 var(--color-ink);
-		transform: translate(3px, 3px);
+	.btn-secondary {
+		--btn-bg: var(--color-surface);
+	}
+	.btn-sm {
+		font-size: clamp(1rem, 1.2vw, 2.5rem);
+		--btn-pad: 0 1em;
+	}
+	.btn-sm .btn-face {
+		height: 2em;
+	}
+	.btn-md {
+		font-size: clamp(1.25rem, 1.4vw, 3rem);
+		--btn-pad: 0.55em 1.1em;
+		min-height: 48px;
+	}
+	.btn-icon {
+		--btn-pad: 0.2em;
+		min-height: 44px;
+		min-width: 44px;
+	}
+	.btn-lg {
+		font-size: clamp(1.875rem, 2.6vw, 5.5rem);
+		--btn-pad: 0.45em 0.95em;
+		min-height: 56px;
+	}
+	.btn:hover .btn-face {
+		transform: translate(calc(var(--btn-shift) / 2), calc(var(--btn-shift) / 2));
+	}
+	.btn:active .btn-face {
+		transform: translate(var(--btn-shift), var(--btn-shift));
+		transition-duration: var(--dur-micro);
 	}
 	.btn:focus-visible {
 		outline: 3px solid var(--color-focus);
-		outline-offset: 3px;
+		outline-offset: calc(var(--btn-shift) + 3px);
 	}
 	.btn:disabled {
-		background: var(--color-paper-2);
 		color: var(--color-muted);
-		border-color: var(--color-muted);
-		box-shadow: none;
-		transform: none;
 		cursor: not-allowed;
 	}
-	.btn-primary {
-		background: var(--color-accent);
-		color: var(--color-accent-ink);
+	.btn:disabled::before {
+		opacity: 0;
 	}
-	.btn-primary:hover {
-		background: color-mix(in oklab, var(--color-accent) 85%, var(--color-ink));
+	.btn:disabled .btn-face {
+		background: var(--color-paper-2);
+		border-color: var(--color-muted);
+		transform: none;
 	}
-	/* Text link button: ink, underlined in the second accent. */
-	.link {
-		color: var(--color-ink);
-		text-decoration: underline;
-		text-decoration-color: var(--color-accent-2);
-		text-decoration-thickness: 2px;
-		text-underline-offset: 0.2em;
-		cursor: pointer;
+	/* Every enabled button face floats a little: individual translate/rotate, so hover/press transforms still apply. */
+	.btn:not(:disabled) .btn-face {
+		animation: btn-float 3.4s ease-in-out infinite;
 	}
-	.link:hover {
-		color: var(--color-accent-2);
+	.btn:nth-of-type(2n) .btn-face {
+		animation-duration: 3.9s;
+		animation-delay: -1.3s;
 	}
-	.link:focus-visible {
-		outline: 3px solid var(--color-focus);
-		outline-offset: 3px;
+	.btn:nth-of-type(3n) .btn-face {
+		animation-delay: -2.4s;
 	}
-	/* A well: flat fill, ink border, hard shadow. */
+	@keyframes btn-float {
+		0%,
+		100% {
+			translate: 0 0;
+			rotate: -0.4deg;
+		}
+		50% {
+			translate: 0 -3px;
+			rotate: 0.4deg;
+		}
+	}
+	/* The same float for non-button showpieces (lobby QR, each letter of the room code). Delay set per element. */
+	.float {
+		display: inline-block;
+		animation: btn-float 3.4s ease-in-out infinite;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.float {
+			animation: none;
+		}
+		.btn-face {
+			transition: none;
+		}
+		.btn:not(:disabled) .btn-face {
+			animation: none;
+		}
+	}
+	/* A panel: flat white, ink border, no shadow (not tappable). */
 	.well {
 		border: var(--rule-bar) solid var(--color-ink);
 		border-radius: var(--radius-card);
-		box-shadow: var(--shadow-card);
-		background: var(--color-paper-2);
+		background: var(--color-surface);
 	}
 	/* Text input: ink border on paper, no shadow. */
 	.field {
@@ -110,13 +186,39 @@
 		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 	}
-	/* Display capitals for heads, the Word, figures. */
+	/* Candy capitals for figures, timer, labels: Emilys Candy has one weight, so a thin stroke thickens it. */
 	.caps {
-		font-family: var(--font-display);
-		font-weight: 800;
+		font-family: var(--font-candy);
+		font-weight: 400;
 		text-transform: uppercase;
-		letter-spacing: var(--tracking-display);
+		letter-spacing: 0.03em;
+		-webkit-text-stroke: 0.04em currentColor;
 		line-height: 1;
+	}
+	/* Festive titles: the Word, headings, winner names. */
+	.title {
+		font-family: var(--font-display);
+		font-weight: 700;
+		line-height: 1.15;
+	}
+	/* A title that truncates clips its descenders (g, y) unless the line box has room below. */
+	.title.truncate {
+		line-height: 1.3;
+	}
+	/* Pine top band with the snow pattern; leaves room at the bottom for the garland that overlaps it. */
+	.band {
+		background: var(--color-pine) url("/art/green-snow-pattern.webp") 0 0 / clamp(320px, 26vw, 640px) repeat;
+		color: var(--color-surface);
+		padding-bottom: calc(var(--garland-h) / 2);
+	}
+	/* Seamless garland strip straddling the band's bottom edge. */
+	.garland {
+		position: relative;
+		z-index: 1;
+		height: var(--garland-h);
+		margin-top: calc(var(--garland-h) / -2);
+		background: url("/art/garland-strip.webp") center / auto 100% repeat-x;
+		pointer-events: none;
 	}
 	.halftone {
 		background-image: radial-gradient(var(--color-ink) 1.5px, transparent 1.5px);

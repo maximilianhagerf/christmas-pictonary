@@ -1,22 +1,35 @@
+import { Button, TopBand } from "./components/ui";
 import { navigate, useRoute } from "./router";
 import { Join } from "./views/Join";
 import { Screen } from "./views/Screen";
 
-/** Landing: Join (Player, on a phone) or Create (Screen, on the projector laptop). */
+/** Landing: Join (Player, on a phone) or Create (Screen, on the projector laptop). Pine band with the art up top. */
 function Landing() {
 	return (
-		<main className="min-h-dvh grid place-items-center p-6">
-			<div className="flex flex-col gap-8 w-full max-w-md">
-				<h1 className="caps text-7xl sm:text-8xl max-w-none">Christmas Pictionary.</h1>
-				<div className="flex flex-col gap-4">
-					<button type="button" onClick={() => navigate("/join")} className="btn btn-primary text-4xl min-h-20">
-						Join
-					</button>
-					<button type="button" onClick={() => navigate("/screen")} className="btn text-4xl min-h-20">
-						Create
-					</button>
+		<main className="min-h-dvh flex flex-col">
+			<TopBand className="mx-auto w-full max-w-6xl px-6 pt-6 pb-4 grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)]">
+				<img src="/art/laptop-tree.webp" alt="" className="hidden lg:block w-full h-[min(52vh,440px)] object-contain" />
+				<div className="flex flex-col items-center gap-4 text-center">
+					<img src="/art/phone-landing.webp" alt="" className="lg:hidden w-full h-[min(30vh,240px)] object-contain" />
+					<h1 className="title text-6xl sm:text-7xl lg:text-8xl max-w-none">
+						Christmas Pictionary
+						<span className="block mt-2 text-3xl sm:text-4xl lg:text-5xl text-accent">against Santa</span>
+					</h1>
 				</div>
-				<p className="text-muted">Create on the projector laptop. Join on your phone.</p>
+				<img src="/art/santa-judge.webp" alt="" className="hidden lg:block w-full h-[min(52vh,440px)] object-contain" />
+			</TopBand>
+			<div className="flex-1 grid place-items-center p-6">
+				<div className="flex flex-col gap-5 w-full max-w-md lg:max-w-xl">
+					<div className="flex flex-col lg:flex-row gap-5 [&>*]:flex-1">
+						<Button variant="primary" size="lg" onClick={() => navigate("/join")}>
+							Join
+						</Button>
+						<Button size="lg" onClick={() => navigate("/screen")}>
+							Create
+						</Button>
+					</div>
+					<p className="text-muted text-center">Create on the projector laptop. Join on your phone.</p>
+				</div>
 			</div>
 		</main>
 	);

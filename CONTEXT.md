@@ -1,4 +1,4 @@
-# Christmas Pictionary vs Jev
+# Christmas Pictionary against Santa
 
 A party drawing game: everyone draws the same Christmas Word on their phone while an AI judge guesses from live snapshots.
 
@@ -31,12 +31,13 @@ One 60-second drawing phase for one Word, ended by a win or a timeout; a game ha
 The image of a Player's canvas sent after each stroke.
 _Avoid_: frame, upload
 
-**Jev**:
-The in-game opponent that guesses what each Player drew; "Jev wins" when nobody reaches the bar in time.
+**Santa**:
+The in-game opponent that guesses what each Player drew; "Santa wins" when nobody reaches the bar in time. The only name Players see.
+_Avoid_: Jev (the opponent's old name), AI, bot
 
 **Judge**:
-The AI model that answers for Jev: Jev via OpenRouter by default, Gemini as backup.
-_Avoid_: using "Jev" for the model when the distinction matters
+The AI model that answers for Santa: Jev via OpenRouter by default, Gemini as backup. Never named to Players.
+_Avoid_: using "Santa" for the model
 
 **Guess**:
 The Judge's answer for one Snapshot: top Word, its probability and the correct Word's probability.

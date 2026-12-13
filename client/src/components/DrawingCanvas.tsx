@@ -182,7 +182,7 @@ export function DrawingCanvas({
 			onPointerCancel={onUp}
 			onContextMenu={(e) => e.preventDefault()}
 			aria-label="Drawing canvas: draw the Word with your finger"
-			className={`block aspect-square w-full bg-white border-2 border-ink rounded-card shadow-card select-none ${disabled ? "opacity-60" : "cursor-crosshair"} ${className}`}
+			className={`block aspect-square w-full bg-white border-2 border-ink rounded-card select-none ${disabled ? "opacity-60" : "cursor-crosshair"} ${className}`}
 			style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}
 		/>
 	);

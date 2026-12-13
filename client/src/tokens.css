@@ -15,24 +15,26 @@
 	--ease-in: cubic-bezier(0.7, 0, 0.84, 0);
 	--ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 	--color-error: oklch(52% 0.19 27);
-	--color-success: oklch(50% 0.12 150);
-	--color-paper: oklch(92% 0.045 50);
-	--color-paper-2: oklch(88% 0.05 45);
-	--color-paper-3: oklch(82% 0.06 40);
-	--color-ink: oklch(18% 0.08 20);
-	--color-ink-2: oklch(28% 0.06 25);
-	--color-muted: oklch(42% 0.05 30);
-	--color-rule: oklch(40% 0.21 25);
-	--color-accent: oklch(86% 0.18 95);
-	--color-accent-2: oklch(40% 0.21 25);
-	--color-accent-ink: oklch(18% 0.08 20);
-	--color-focus: oklch(40% 0.21 25);
-	--font-display: "Big Shoulders Display", Impact, sans-serif;
-	--font-body: "Golos Text", system-ui, sans-serif;
+	--color-success: #1d5236;
+	--color-paper: #f7f5ee;
+	--color-paper-2: #ece7da;
+	--color-paper-3: #ddd6c4;
+	--color-surface: oklch(100% 0 0);
+	--color-ink: #2a0f0f;
+	--color-ink-2: #46201c;
+	--color-muted: #6b4a44;
+	--color-accent: #f2cf2a;
+	--color-accent-2: #c62a2a;
+	--color-accent-ink: #2a0f0f;
+	--color-pine: #1d5236;
+	--color-pine-2: #2f6b4a;
+	--color-focus: #1d5236;
+	--font-display: "Mountains of Christmas", Georgia, serif;
+	--font-candy: "Emilys Candy", "Comic Sans MS", cursive;
+	--font-body: "Nunito", system-ui, sans-serif;
 	--font-outlier: var(--font-body);
 	--radius-card: 2px;
 	--radius-pill: 2px;
-	--shadow-card: 4px 4px 0 var(--color-ink);
 	--tracking-display: 0.015em;
 }
 :root {
@@ -66,7 +68,7 @@
 	--z-tooltip: 600;
 	--rule-hair: 1px;
 	--rule-bar: 2px;
-	--display-weight: 800;
+	--display-weight: 700;
 }
 @media (max-width: 60rem) {
 	:root {

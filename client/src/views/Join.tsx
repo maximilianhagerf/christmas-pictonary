@@ -16,6 +16,7 @@ import { AvatarPicker } from "../components/AvatarPicker";
 import { ConnectionOverlay, clearSession, readSession, type Session, saveSession } from "../components/Connection";
 import { PlayerStage } from "../components/PlayerStage";
 import { CheaterOverlay, OutageBanner, useCheaterFlash } from "../components/Round";
+import { BackIcon, Button, TopBand } from "../components/ui";
 import { navigate } from "../router";
 import { useGameSocket } from "../ws";
 
@@ -67,7 +68,7 @@ function nameError(name: string): string | null {
  * `room_info`), a Player who kept the default is retried silently with the next free one; a Player who
  * picked one is asked to pick again.
  * Once joined: see `PlayerStage` (lobby wait, round drawing, watcher, results, final), plus outage banner
- * and a 🚫 CHEATER flash when Jev spots letters in my drawing.
+ * and a 🚫 CHEATER flash when Santa spots letters in my drawing.
  */
 export function Join({ initialCode }: { initialCode: string }) {
 	/** Session to resume: stored one, unless the URL names a different Room. */
@@ -234,7 +235,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 			<main className="h-dvh overflow-hidden overscroll-none p-3 flex flex-col items-center gap-3 select-none">
 				<header className={`${col} flex items-center gap-3`}>
 					{me && <Avatar id={me.avatarId} size={44} />}
-					<p className="caps text-2xl truncate flex-1">{me?.name ?? name.trim()}</p>
+					<p className="font-bold text-2xl truncate flex-1">{me?.name ?? name.trim()}</p>
 					{me && <span className="caps text-xl tabular-nums">{me.score} pts</span>}
 					<span className="text-sm text-muted">{code}</span>
 				</header>
@@ -261,13 +262,15 @@ export function Join({ initialCode }: { initialCode: string }) {
 	}
 
 	return (
-		<main className="min-h-dvh p-6 flex flex-col items-center justify-center">
-			<div className="w-full max-w-sm flex flex-col gap-6">
-				<button type="button" onClick={() => navigate("/")} className="link self-start text-sm">
+		<main className="min-h-dvh flex flex-col">
+			<TopBand className="mx-auto w-full max-w-sm px-6 pt-5 pb-3 flex flex-col items-start gap-3">
+				<Button size="sm" onClick={() => navigate("/")}>
+					<BackIcon className="w-[1em] h-[1em]" />
 					Back
-				</button>
-				<h1 className="caps text-6xl">Join the game.</h1>
-
+				</Button>
+				<h1 className="title text-6xl">Join the game</h1>
+			</TopBand>
+			<div className="w-full max-w-sm mx-auto px-6 py-6 flex flex-col gap-6">
 				{step === "code" && busy && resume && <p className="text-xl">Rejoining…</p>}
 
 				{step === "code" && !(busy && resume) && (
@@ -294,13 +297,14 @@ export function Join({ initialCode }: { initialCode: string }) {
 							placeholder="ABCD"
 							className="field caps text-center text-6xl tracking-[0.2em] py-3"
 						/>
-						<button
+						<Button
 							type="submit"
+							variant="primary"
+							size="lg"
 							disabled={busy || offline || code.length !== ROOM_CODE_LENGTH}
-							className="btn btn-primary text-3xl min-h-14"
 						>
 							{busy ? "Checking…" : "Next"}
-						</button>
+						</Button>
 					</form>
 				)}
 
@@ -336,23 +340,19 @@ export function Join({ initialCode }: { initialCode: string }) {
 							}}
 							disabled={busy}
 						/>
-						<button
-							type="submit"
-							disabled={busy || offline || name.length === 0}
-							className="btn btn-primary text-3xl min-h-14"
-						>
+						<Button type="submit" variant="primary" size="lg" disabled={busy || offline || name.length === 0}>
 							{busy ? "Joining…" : "Continue"}
-						</button>
-						<button
-							type="button"
+						</Button>
+						<Button
+							size="sm"
+							className="self-start"
 							onClick={() => {
 								setStep("code");
 								setError(null);
 							}}
-							className="link text-sm self-start"
 						>
 							Different room
-						</button>
+						</Button>
 					</form>
 				)}
 

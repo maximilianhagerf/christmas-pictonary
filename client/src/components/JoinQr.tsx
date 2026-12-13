@@ -1,13 +1,21 @@
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
-import { CloseIcon } from "./ui";
+import { Button, CloseIcon } from "./ui";
 
-/** QR code for `url` on a white card (phones scan it to join). Renders nothing until generated. */
+/**
+ * QR code for `url` (phones scan it to join): black modules on a transparent ground, so it lies directly on whatever
+ * light surface holds it (gold lobby, white modal). Renders nothing until generated.
+ */
 export function JoinQr({ url, className = "" }: { url: string; className?: string }) {
 	const [src, setSrc] = useState<string | null>(null);
 	useEffect(() => {
 		let live = true;
-		QRCode.toDataURL(url, { margin: 1, width: 512, errorCorrectionLevel: "M" })
+		QRCode.toDataURL(url, {
+			margin: 1,
+			width: 512,
+			errorCorrectionLevel: "M",
+			color: { dark: "#000000ff", light: "#00000000" },
+		})
 			.then((d) => live && setSrc(d))
 			.catch(() => live && setSrc(null));
 		return () => {
@@ -15,13 +23,7 @@ export function JoinQr({ url, className = "" }: { url: string; className?: strin
 		};
 	}, [url]);
 	if (!src) return null;
-	return (
-		<img
-			src={src}
-			alt={`QR code to join: ${url}`}
-			className={`bg-white p-[0.6vw] border-2 border-ink shadow-card ${className}`}
-		/>
-	);
+	return <img src={src} alt={`QR code to join: ${url}`} className={className} />;
 }
 
 /** Small QR icon (four corner squares), `currentColor`. */
@@ -53,16 +55,16 @@ export function QrModal({ url, code, onClose }: { url: string; code: string; onC
 				onClick={onClose}
 				className="absolute inset-0 bg-ink/80 cursor-default"
 			/>
-			<div className="well bg-paper relative flex flex-col items-center gap-[1.2vw] p-[3vw]">
-				<button
-					type="button"
+			<div className="well relative flex flex-col items-center gap-[1.2vw] p-[3vw]">
+				<Button
+					size="icon"
 					onClick={onClose}
 					aria-label="Close"
-					className="absolute right-[0.8vw] top-[0.8vw] p-[0.4vw] hover:text-accent-2 focus-visible:outline-3 focus-visible:outline-focus"
+					className="absolute right-[1vw] top-[1vw] text-[1.6vw]"
 				>
-					<CloseIcon className="w-[2vw] h-[2vw]" />
-				</button>
-				<h2 className="caps text-[3vw] max-w-none">Scan to join.</h2>
+					<CloseIcon className="w-[1.2em] h-[1.2em]" />
+				</Button>
+				<h2 className="title text-[3.6vw] max-w-none">Scan to join</h2>
 				<JoinQr url={url} className="w-[min(28vw,55vh)] h-[min(28vw,55vh)]" />
 				<p className="caps text-[6vw] tracking-[0.08em]">{code}</p>
 			</div>
