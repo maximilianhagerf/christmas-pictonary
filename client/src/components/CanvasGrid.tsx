@@ -135,7 +135,7 @@ function Tile({ player: p, src, size, cheat }: { player: Player; src?: string; s
 				className="absolute inset-x-0 bottom-0 flex items-center gap-[0.5em] bg-pine text-paper px-[0.6em] py-[0.35em]"
 				style={{ fontSize: font }}
 			>
-				<Avatar id={p.avatarId} size={Math.round(font * 1.8)} />
+				<Avatar id={p.avatarId} size={Math.round(font * 1.8)} rim={false} />
 				<span className="font-bold truncate shrink-0 max-w-[40%]">{p.name}</span>
 				<GuessLabel guess={p.lastGuess} className="truncate ml-auto" />
 			</div>

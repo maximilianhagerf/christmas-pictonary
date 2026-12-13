@@ -120,7 +120,7 @@ export function PlayerStage({
 				</div>
 				<div className={`${className} flex items-center gap-3`}>
 					<p
-						className={`flex-1 min-w-0 text-xl text-center border-2 border-ink px-4 py-2 ${ended ? (winner ? "bg-accent" : "bg-accent-2 text-paper") : "bg-surface"}`}
+						className={`flex-1 min-w-0 truncate text-xl text-center border-2 border-ink px-4 py-2 ${ended ? (winner ? "bg-accent" : "bg-accent-2 text-paper") : "bg-surface"}`}
 					>
 						{ended ? (
 							winner ? (
@@ -131,7 +131,7 @@ export function PlayerStage({
 								<strong className="caps text-2xl">Santa wins.</strong>
 							)
 						) : (
-							<GuessLabel guess={me?.lastGuess} />
+							<GuessLabel guess={me?.lastGuess} compact />
 						)}
 					</p>
 					{!ended && <ClearButton onClear={() => setClears((n) => n + 1)} disabled={offline} />}
