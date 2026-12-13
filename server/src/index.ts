@@ -7,6 +7,6 @@ import { createJevClient, jevKind } from "./jev";
 
 const port = Number(process.env.PORT ?? 3000);
 const jev = createJevClient();
-const app = startServer({ port, jev });
+const app = startServer({ port, jev, judge: jevKind() });
 
 console.log(`server listening on http://localhost:${app.server.port} (jev: ${jevKind()})`);

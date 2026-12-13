@@ -1,6 +1,6 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useEffect } from "react";
 
-/** Small shared UI pieces: the one Button, the pine top band with its garland, and line icons in `currentColor`. */
+/** Small shared UI pieces: the one Button, the pine top band with its garland, the Modal, and line icons in `currentColor`. */
 
 /** ✕-shaped close icon. */
 export function CloseIcon({ className = "" }: { className?: string }) {
@@ -16,6 +16,58 @@ export function BackIcon({ className = "" }: { className?: string }) {
 	return (
 		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true" className={className}>
 			<path d="M15 5l-7 7 7 7" />
+		</svg>
+	);
+}
+
+/** Circled "i" icon (spend info). */
+export function InfoIcon({ className = "" }: { className?: string }) {
+	return (
+		<svg
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="2.5"
+			aria-hidden="true"
+			className={className}
+		>
+			<circle cx="12" cy="12" r="9.5" />
+			<path d="M12 11v6" strokeLinecap="round" />
+			<circle cx="12" cy="7.5" r="0.6" fill="currentColor" />
+		</svg>
+	);
+}
+
+/** Crown icon (Game wins), filled with `currentColor`, ink outline. */
+export function CrownIcon({ className = "" }: { className?: string }) {
+	return (
+		<svg viewBox="0 0 24 24" aria-hidden="true" className={className}>
+			<path
+				d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"
+				fill="currentColor"
+				stroke="var(--color-ink)"
+				strokeWidth="1.8"
+				strokeLinejoin="round"
+			/>
+		</svg>
+	);
+}
+
+/** Pictures-grid icon (gallery). */
+export function GalleryIcon({ className = "" }: { className?: string }) {
+	return (
+		<svg
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth="2.5"
+			aria-hidden="true"
+			className={className}
+		>
+			<rect x="3" y="3" width="7.5" height="7.5" />
+			<rect x="13.5" y="3" width="7.5" height="7.5" />
+			<rect x="3" y="13.5" width="7.5" height="7.5" />
+			<rect x="13.5" y="13.5" width="7.5" height="7.5" />
 		</svg>
 	);
 }
@@ -55,5 +107,46 @@ export function TopBand({ children, className = "" }: { children: ReactNode; cla
 			</div>
 			<div className="garland shrink-0" aria-hidden="true" />
 		</>
+	);
+}
+
+/**
+ * Screen modal: dimmed backdrop, flat white panel with a title and a ✕ Button. Closes on backdrop click, ✕ or Escape.
+ * `className` sizes the panel; content that outgrows it scrolls inside the panel.
+ */
+export function Modal({
+	title,
+	onClose,
+	children,
+	className = "",
+}: {
+	title: string;
+	onClose: () => void;
+	children: ReactNode;
+	className?: string;
+}) {
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [onClose]);
+	return (
+		<div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 grid place-items-center">
+			<button
+				type="button"
+				aria-label="Close"
+				onClick={onClose}
+				className="absolute inset-0 bg-ink/80 cursor-default"
+			/>
+			<div className={`well relative flex flex-col max-h-[90vh] ${className}`}>
+				<div className="flex items-center gap-[1vw] px-[2vw] pt-[1.6vw] pb-[1vw] shrink-0">
+					<h2 className="title text-[3vw] max-w-none flex-1">{title}</h2>
+					<Button size="icon" onClick={onClose} aria-label="Close" className="text-[1.6vw]">
+						<CloseIcon className="w-[1.2em] h-[1.2em]" />
+					</Button>
+				</div>
+				<div className="min-h-0 overflow-y-auto px-[2vw] pb-[2vw]">{children}</div>
+			</div>
+		</div>
 	);
 }

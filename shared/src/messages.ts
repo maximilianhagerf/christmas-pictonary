@@ -25,6 +25,8 @@ export const ClientMessageSchema = type.or(
 	{ type: "'ping'" },
 	/** Host only. */
 	{ type: "'start_round'" },
+	/** Host only, after the last Round (`final`): new Game in the same Room with the same Players, back to lobby. */
+	{ type: "'play_again'" },
 );
 export type ClientMessage = typeof ClientMessageSchema.infer;
 

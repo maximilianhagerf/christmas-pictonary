@@ -5,4 +5,5 @@ The opponent is presented as **Santa** in everything a Player or the Screen show
 ## Consequences
 
 - Any new user-facing copy says Santa. "Jev", "AI", "model" and "bot" never appear in the UI; `CONTEXT.md` lists them under _Avoid_.
+- One exception: the host's Judge spend panel on the Screen (behind the ⓘ button, desktop only, between Rounds) names the Judge and its provider. It is an operator tool, not party copy.
 - Reading code, `jev` means the Judge, not the character. Don't "fix" the mismatch by renaming the Contract.

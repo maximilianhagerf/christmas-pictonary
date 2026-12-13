@@ -4,12 +4,14 @@
  * - `useCheaterFlash`: short-lived set of playerIds to flash 🚫 CHEATER for.
  * - `OutageBanner`, `CheaterOverlay`, `FestiveScore`, `RoundEndOverlay` (gold field for a win, red field for Santa).
  * - `ResultsView` (per-round podium), `ScoreBoard` (total scores, corner panel between rounds) and
- *   `FinalStandings` (after the last round), sized for a projector.
+ *   `FinalStandings` (after the last round), sized for a projector. Both take optional Game wins per playerId.
  */
 import { FESTIVE_MAX, type Player, type Room, type Round, type RoundResult } from "@xmas/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pct, wordLabel } from "../format";
+import { gameWinners } from "../gameWins";
 import { Avatar } from "./Avatar";
+import { WinsBadge } from "./HostPanels";
 
 /** How long a cheater flash stays up. */
 export const CHEATER_FLASH_MS = 2500;
@@ -257,10 +259,13 @@ export function standings(players: readonly Player[]): Player[] {
 export function ScoreBoard({
 	players,
 	result,
+	wins = {},
 	className = "",
 }: {
 	players: readonly Player[];
 	result: RoundResult | null;
+	/** Game wins per playerId in this Room. */
+	wins?: Record<string, number>;
 	className?: string;
 }) {
 	const gained = new Map(result?.placements.map((pl) => [pl.playerId, pl.points]));
@@ -273,6 +278,7 @@ export function ScoreBoard({
 						<span className="caps w-[1.4vw] text-right tabular-nums">{i + 1}</span>
 						<Avatar id={p.avatarId} size={24} />
 						<span className="font-semibold truncate flex-1">{p.name}</span>
+						<WinsBadge count={wins[p.id]} className="text-[1vw]" />
 						{gained.get(p.id) ? (
 							<span className="text-pine font-bold text-[0.95vw] tabular-nums">+{gained.get(p.id)}</span>
 						) : null}
@@ -284,29 +290,47 @@ export function ScoreBoard({
 	);
 }
 
-/** Final standings after the last round: the winner on the gold panel, everyone else in spaced rows. */
-export function FinalStandings({ room }: { room: Room }) {
+/**
+ * Final standings after the last round: the winner on the gold panel (every Player tied on the top score, if any
+ * scored), everyone else in spaced rows. `wins`: Game wins per playerId in this Room.
+ */
+export function FinalStandings({ room, wins = {} }: { room: Room; wins?: Record<string, number> }) {
 	const rows = standings(room.players);
-	const [first, ...rest] = rows;
+	const winnerIds = gameWinners(room.players);
+	const top = rows.filter((p) => winnerIds.includes(p.id));
+	const rest = top.length > 0 ? rows.filter((p) => !winnerIds.includes(p.id)) : rows;
+	const avatar = top.length > 2 ? 64 : top.length > 1 ? 80 : 110;
 	return (
 		<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-[4vw] w-full max-w-[90vw] items-center">
-			{first && (
+			{top.length > 0 ? (
 				<div className="well bg-accent p-[3vw] flex flex-col gap-[1vw]">
-					<p className="text-[1.8vw] font-semibold">Game over. The winner is</p>
-					<div className="flex items-center gap-[1.5vw] min-w-0">
-						<Avatar id={first.avatarId} size={110} />
-						<p className="title text-[7vw] truncate">{first.name}</p>
-					</div>
-					<p className="caps text-[3vw] tabular-nums">{first.score} points</p>
+					<p className="text-[1.8vw] font-semibold">
+						{top.length === 1 ? "Game over. The winner is" : "Game over. It’s a tie! The winners are"}
+					</p>
+					{top.map((p) => (
+						<div key={p.id} className="flex items-center gap-[1.5vw] min-w-0">
+							<Avatar id={p.avatarId} size={avatar} />
+							<p className={`title truncate ${top.length === 1 ? "text-[7vw]" : "text-[4vw]"}`}>{p.name}</p>
+							<WinsBadge count={wins[p.id]} className="text-[2.4vw]" />
+						</div>
+					))}
+					<p className="caps text-[3vw] tabular-nums">{top[0]?.score} points</p>
 					<p className="text-[1.6vw]">Merry Christmas from Santa.</p>
+				</div>
+			) : (
+				<div className="well bg-accent-2 text-paper p-[3vw] flex flex-col gap-[1vw]">
+					<p className="text-[1.8vw] font-semibold">Game over.</p>
+					<p className="title text-[6vw]">Santa wins</p>
+					<p className="text-[1.6vw]">Nobody scored a point. Merry Christmas anyway.</p>
 				</div>
 			)}
 			<ol className="flex flex-col gap-[1vw]">
 				{rest.map((p, i) => (
 					<li key={p.id} className="flex items-center gap-[1vw]">
-						<span className="caps text-[2.4vw] w-[3vw] text-right tabular-nums">{i + 2}</span>
+						<span className="caps text-[2.4vw] w-[3vw] text-right tabular-nums">{i + top.length + 1}</span>
 						<Avatar id={p.avatarId} size={48} />
 						<span className="text-[2vw] font-semibold truncate flex-1">{p.name}</span>
+						<WinsBadge count={wins[p.id]} className="text-[1.6vw]" />
 						<span className="caps text-[2.4vw] tabular-nums">{p.score}</span>
 					</li>
 				))}

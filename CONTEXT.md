@@ -17,15 +17,26 @@ A dropped Player or Screen coming back as the same identity in the same Room; a 
 _Avoid_: rejoin (that is a new Player joining)
 
 **Room**:
-One game session with a 4-letter code, one Screen and up to 10 Players.
-_Avoid_: lobby, game
+A 4-letter code with one Screen and up to 10 Players; lives across any number of Games.
+_Avoid_: lobby
+
+**Game**:
+One run of 5 Rounds inside a Room, ending in final standings. Scores start at 0 each Game.
+_Avoid_: match
+
+**Play again**:
+The host starting a new Game in the same Room with the same Players (same code, names, Avatars); scores reset.
+_Avoid_: new game (that leaves the Room for a fresh one)
+
+**Game wins**:
+How many Games each Player has won in this Room; survives Play again. Every Player tied on the top score gets a win; a Game where nobody scored has no winner.
 
 **Word**:
 The Christmas thing every Player must draw in a Round, picked from the word list.
 _Avoid_: prompt, target
 
 **Round**:
-One 60-second drawing phase for one Word, ended by a win or a timeout; a game has 5.
+One 60-second drawing phase for one Word, ended by a win or a timeout; a Game has 5.
 
 **Snapshot**:
 The image of a Player's canvas sent after each stroke.

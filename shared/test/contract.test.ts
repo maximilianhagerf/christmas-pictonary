@@ -13,6 +13,8 @@ import {
 const room = {
 	code: "ABCD",
 	phase: "lobby",
+	gameNumber: 1,
+	judge: "mock",
 	players: [
 		{
 			id: "p1",
@@ -30,7 +32,15 @@ const room = {
 	totalRounds: 5,
 	lastResult: null,
 	outage: false,
-	stats: { calls: 0, failures: 0, medianLatencyMs: null, totalTokens: 0, estimatedCostUsd: 0, peakMoments: [] },
+	stats: {
+		calls: 0,
+		failures: 0,
+		medianLatencyMs: null,
+		totalTokens: 0,
+		estimatedCostUsd: 0,
+		peakMoments: [],
+		round: { calls: 0, failures: 0, totalTokens: 0, estimatedCostUsd: 0 },
+	},
 };
 
 describe("client messages", () => {
@@ -38,9 +48,10 @@ describe("client messages", () => {
 		const r = parseClientMessage(JSON.stringify({ type: "join", code: "ABCD", name: "Max", avatarId: "a3" }));
 		expect(r.ok).toBe(true);
 	});
-	test("accepts create_room and start_round", () => {
+	test("accepts create_room, start_round and play_again", () => {
 		expect(parseClientMessage('{"type":"create_room"}').ok).toBe(true);
 		expect(parseClientMessage('{"type":"start_round"}').ok).toBe(true);
+		expect(parseClientMessage('{"type":"play_again"}').ok).toBe(true);
 	});
 	test("rejects name over 12 chars", () => {
 		const r = parseClientMessage(JSON.stringify({ type: "join", code: "ABCD", name: "x".repeat(13), avatarId: "a1" }));

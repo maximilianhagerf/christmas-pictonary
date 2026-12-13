@@ -18,7 +18,7 @@ import {
 } from "@xmas/shared";
 import type { Server, ServerWebSocket } from "bun";
 import { type EngineEvent, type EngineState, initialState, step } from "./engine";
-import type { JevClient } from "./jev";
+import type { JevClient, JudgeKind } from "./jev";
 import { GuessScheduler, type SchedulerOptions } from "./scheduler";
 
 /** Per-socket data. `room` is set once the socket created or joined a room. */
@@ -28,6 +28,8 @@ export interface AppOptions {
 	/** Port; 0 = random (tests). */
 	port: number;
 	jev: JevClient;
+	/** Which Judge `jev` is (shown to the host in the spend panel). Default `mock`. */
+	judge?: JudgeKind;
 	/** Built client directory. Default `client/dist`. */
 	distDir?: string;
 	/** Engine tick interval (round timer, results transition, idle cleanup). Default 250 ms. */
@@ -110,7 +112,7 @@ export function startServer(opts: AppOptions) {
 		const connId = ws.data.connId;
 		switch (msg.type) {
 			case "create_room":
-				return dispatch({ type: "create_room", connId });
+				return dispatch({ type: "create_room", connId, judge: opts.judge });
 			case "lookup_room":
 				return dispatch({ type: "lookup_room", connId, code: msg.code });
 			case "join":
@@ -125,6 +127,8 @@ export function startServer(opts: AppOptions) {
 				return sendTo(ws, { type: "pong" });
 			case "start_round":
 				return dispatch({ type: "start_round", connId });
+			case "play_again":
+				return dispatch({ type: "play_again", connId });
 		}
 	}
 

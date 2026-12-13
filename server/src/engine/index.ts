@@ -8,12 +8,14 @@
  * Reconnect: a session token (or, for a Player who lost it, joining with a disconnected Player's name)
  * re-binds a new connection to the same host / Player. Players are never removed while the room lives.
  * Guesses are tagged with the round they were drawn in; a late answer for an earlier round only updates stats.
+ * Play again: after the last round the host starts a new Game in the same Room (same Players, scores reset).
  */
 import {
 	type AvatarId,
 	AvatarIdSchema,
 	CHEATER_STREAK,
 	type ErrorCode,
+	type JudgeKind,
 	MAX_PLAYERS,
 	NAME_MAX,
 	OUTAGE_FAILURES,
@@ -28,6 +30,7 @@ import {
 	type Room,
 	type RoundResult,
 	type ServerMessage,
+	type Spend,
 	TEXT_THRESHOLD,
 	TOTAL_ROUNDS,
 	WIN_PROBABILITY,
@@ -56,9 +59,9 @@ export type RoomEntry = {
 	lastActivityAt: number;
 	/** Counter for Player ids (`p1`, `p2`, …). */
 	nextPlayerSeq: number;
-	/** Latency of every successful Jev call this game (for the median). */
+	/** Latency of every successful Jev call this Game (for the median). */
 	latencies: number[];
-	/** Words already played this game (no repeats). */
+	/** Words already played in this Room (no repeats until the list runs out; kept across Games). */
 	usedWords: WordId[];
 	/** Latest festive score per playerId this round. */
 	festive: Record<string, number>;
@@ -77,7 +80,8 @@ export type EngineState = {
 
 /** Inputs to the engine. */
 export type EngineEvent =
-	| { type: "create_room"; connId: string }
+	/** `judge`: which Judge this server runs (shown to the host). Default `mock`. */
+	| { type: "create_room"; connId: string; judge?: JudgeKind }
 	| { type: "lookup_room"; connId: string; code: string }
 	| { type: "join"; connId: string; code: string; name: string; avatarId: string }
 	| { type: "choose_avatar"; connId: string; avatarId: string }
@@ -86,6 +90,8 @@ export type EngineEvent =
 	| { type: "disconnect"; connId: string }
 	/** Host: start the next round (from lobby or results). */
 	| { type: "start_round"; connId: string }
+	/** Host: start a new Game in the same Room after the last round (`final` only). */
+	| { type: "play_again"; connId: string }
 	/**
 	 * Guess scheduler: a Jev call for this Player succeeded. `round`: round number the snapshot was drawn in
 	 * (omitted = current); an answer for an earlier round only updates stats.
@@ -119,7 +125,7 @@ export function step(state: EngineState, event: EngineEvent, now: number, rng: R
 	const ctx = new Ctx(state, now, rng);
 	switch (event.type) {
 		case "create_room":
-			createRoom(ctx, event.connId);
+			createRoom(ctx, event.connId, event.judge ?? "mock");
 			break;
 		case "lookup_room":
 			lookupRoom(ctx, event.connId, event.code);
@@ -138,6 +144,9 @@ export function step(state: EngineState, event: EngineEvent, now: number, rng: R
 			break;
 		case "start_round":
 			startRound(ctx, event.connId);
+			break;
+		case "play_again":
+			playAgain(ctx, event.connId);
 			break;
 		case "guess_result":
 			guessResult(ctx, event);
@@ -196,17 +205,27 @@ class Ctx {
 	}
 }
 
-function newRoom(code: string): Room {
+function noSpend(): Spend {
+	return { calls: 0, failures: 0, totalTokens: 0, estimatedCostUsd: 0 };
+}
+
+function newStats(): Room["stats"] {
+	return { ...noSpend(), medianLatencyMs: null, peakMoments: [], round: noSpend() };
+}
+
+function newRoom(code: string, judge: JudgeKind): Room {
 	return {
 		code,
 		phase: "lobby",
+		gameNumber: 1,
+		judge,
 		players: [],
 		round: null,
 		roundsPlayed: 0,
 		totalRounds: TOTAL_ROUNDS,
 		lastResult: null,
 		outage: false,
-		stats: { calls: 0, failures: 0, medianLatencyMs: null, totalTokens: 0, estimatedCostUsd: 0, peakMoments: [] },
+		stats: newStats(),
 	};
 }
 
@@ -227,12 +246,12 @@ function takenAvatars(room: Room): AvatarId[] {
 	return room.players.map((p) => p.avatarId);
 }
 
-function createRoom(ctx: Ctx, connId: string) {
+function createRoom(ctx: Ctx, connId: string, judge: JudgeKind) {
 	if (ctx.state.connRooms[connId]) return ctx.error(connId, "bad_state", "already in a room");
 	const code = generateCode(ctx);
 	const token = ctx.token();
 	const entry: RoomEntry = {
-		room: newRoom(code),
+		room: newRoom(code, judge),
 		sessions: { [token]: { kind: "host" } },
 		conns: { [connId]: { kind: "host" } },
 		lastActivityAt: ctx.now,
@@ -416,9 +435,12 @@ function guessResult(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_result" }
 	const { room } = entry;
 	const round = room.round;
 	entry.latencies.push(j.latencyMs);
-	room.stats.calls++;
-	room.stats.totalTokens += j.tokens;
-	room.stats.estimatedCostUsd += j.costUsd ?? j.tokens * JEV_USD_PER_TOKEN;
+	const cost = j.costUsd ?? j.tokens * JEV_USD_PER_TOKEN;
+	for (const spend of [room.stats, room.stats.round]) {
+		spend.calls++;
+		spend.totalTokens += j.tokens;
+		spend.estimatedCostUsd += cost;
+	}
 	room.stats.medianLatencyMs = median(entry.latencies);
 	room.outage = false;
 	if (round?.pausedRemainingMs != null) {
@@ -479,8 +501,10 @@ function recordPeak(moments: PeakMoment[], m: PeakMoment) {
 function guessFailure(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_failure" }>) {
 	const entry = ctx.edit(ev.code);
 	if (!entry) return;
-	entry.room.stats.calls++;
-	entry.room.stats.failures++;
+	for (const spend of [entry.room.stats, entry.room.stats.round]) {
+		spend.calls++;
+		spend.failures++;
+	}
 	entry.room.outage = ev.consecutiveFailures >= OUTAGE_FAILURES;
 	const round = entry.room.round;
 	if (entry.room.outage && round?.status === "drawing" && round.pausedRemainingMs === null) {
@@ -544,6 +568,7 @@ function startRound(ctx: Ctx, connId: string) {
 		p.lastGuess = null;
 		p.cheaterCount = 0;
 	}
+	entry.room.stats.round = noSpend();
 	entry.room.phase = "round";
 	entry.room.round = {
 		number: entry.room.roundsPlayed + 1,
@@ -555,6 +580,40 @@ function startRound(ctx: Ctx, connId: string) {
 		winnerId: null,
 		peaks: {},
 	};
+	ctx.broadcast(entry);
+}
+
+/**
+ * Host starts a new Game after the last round: same Room and Players (names, Avatars, sessions kept, disconnected
+ * ones too), scores / round state / stats reset, back to the lobby. Words played stay used so the next Game
+ * draws fresh ones.
+ */
+function playAgain(ctx: Ctx, connId: string) {
+	const code = ctx.state.connRooms[connId];
+	const current = code ? ctx.state.rooms[code] : undefined;
+	if (!code || current?.conns[connId]?.kind !== "host")
+		return ctx.error(connId, "not_host", "only the host can play again");
+	if (current.room.phase !== "final") return ctx.error(connId, "bad_state", "the game is not over yet");
+	const entry = ctx.edit(code);
+	if (!entry) return;
+	const { room } = entry;
+	room.phase = "lobby";
+	room.gameNumber++;
+	room.round = null;
+	room.roundsPlayed = 0;
+	room.lastResult = null;
+	room.outage = false;
+	room.stats = newStats();
+	entry.latencies = [];
+	entry.festive = {};
+	entry.endedAt = null;
+	entry.textStreak = {};
+	for (const p of room.players) {
+		p.score = 0;
+		p.waiting = false;
+		p.lastGuess = null;
+		p.cheaterCount = 0;
+	}
 	ctx.broadcast(entry);
 }
 

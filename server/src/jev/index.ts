@@ -1,8 +1,11 @@
+import type { JudgeKind } from "@xmas/shared";
 import { createMockJev, type MockJevOptions } from "./mock";
 import { createOpenRouterJev } from "./openrouter";
 import { createRealJev } from "./real";
 import type { JevClient } from "./types";
 
+/** Which judge `createJevClient` picks for this env. */
+export type { JudgeKind } from "@xmas/shared";
 export { createMockJev, type MockJevOptions } from "./mock";
 export {
 	buildAnswerSchema,
@@ -21,9 +24,6 @@ export {
 	SKETCH_HINT,
 } from "./real";
 export { type JevClient, JevError, type JevJudgement } from "./types";
-
-/** Which judge `createJevClient` picks for this env. */
-export type JudgeKind = "mock" | "jev-openrouter" | "gemini" | "jev-typesafe";
 
 /**
  * Judge selection: `JEV_MOCK=1` → mock. `JUDGE=gemini` → Gemini (any OpenRouter vision model, `OPENROUTER_MODEL`).

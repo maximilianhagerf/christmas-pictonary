@@ -85,6 +85,16 @@ export type RoundResult = typeof RoundResultSchema.infer;
 export const PeakMomentSchema = type({ playerId: "string", wordId: WordIdSchema, probability: "number", at: "number" });
 export type PeakMoment = typeof PeakMomentSchema.infer;
 
+/** Judge calls and their spend over some span (one Round). Cost is estimated from tokens unless the provider reports it. */
+export const SpendSchema = type({
+	calls: "number",
+	failures: "number",
+	totalTokens: "number",
+	estimatedCostUsd: "number",
+});
+export type Spend = typeof SpendSchema.infer;
+
+/** Judge stats for the current Game; `round` covers calls since the latest Round started. */
 export const JevStatsSchema = type({
 	calls: "number",
 	failures: "number",
@@ -92,18 +102,26 @@ export const JevStatsSchema = type({
 	totalTokens: "number",
 	estimatedCostUsd: "number",
 	peakMoments: PeakMomentSchema.array(),
+	round: SpendSchema,
 });
 export type JevStats = typeof JevStatsSchema.infer;
 
 export const RoomPhaseSchema = type("'lobby' | 'round' | 'results' | 'final'");
 export type RoomPhase = typeof RoomPhaseSchema.infer;
 
+/** Which Judge answers for Santa (server env). Shown to the host only. */
+export const JudgeKindSchema = type("'mock' | 'jev-openrouter' | 'gemini' | 'jev-typesafe'");
+export type JudgeKind = typeof JudgeKindSchema.infer;
+
 export const RoomSchema = type({
 	code: RoomCodeSchema,
 	phase: RoomPhaseSchema,
+	/** 1-based Game in this Room; bumped by Play again. */
+	gameNumber: "number.integer >= 1",
+	judge: JudgeKindSchema,
 	players: PlayerSchema.array(),
 	round: RoundSchema.or("null"),
-	/** Rounds finished this game. */
+	/** Rounds finished this Game. */
 	roundsPlayed: "number",
 	totalRounds: "number",
 	lastResult: RoundResultSchema.or("null"),
