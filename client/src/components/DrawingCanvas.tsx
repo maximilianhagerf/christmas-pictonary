@@ -5,6 +5,8 @@
  * On every pointer lift the surface is exported as a JPEG and handed to `onSnapshot`.
  * Reconnect: `restore` (the server's copy of my latest Snapshot) is painted onto a still-blank canvas (page was
  * reloaded); when `resync` changes and I have drawn, the current drawing is sent again (server may have missed it).
+ * Clear: when `clear` changes after mount the surface goes back to white and the blank canvas is sent as a Snapshot,
+ * so the Screen and Santa see it too.
  */
 import { SNAPSHOT_SIZE } from "@xmas/shared";
 import { type PointerEvent, useCallback, useEffect, useRef } from "react";
@@ -44,6 +46,7 @@ export function DrawingCanvas({
 	onSnapshot,
 	restore = null,
 	resync = 0,
+	clear = 0,
 	disabled = false,
 	className = "",
 }: {
@@ -52,6 +55,8 @@ export function DrawingCanvas({
 	restore?: Uint8Array | null;
 	/** Bump to resend the current drawing (if any). */
 	resync?: number;
+	/** Bump to wipe the canvas (and send the blank Snapshot); the value at mount is ignored. */
+	clear?: number;
 	disabled?: boolean;
 	className?: string;
 }) {
@@ -94,6 +99,22 @@ export function DrawingCanvas({
 			if (jpeg) onSnapshotRef.current(jpeg);
 		});
 	}, [resync]);
+
+	/** `clear` value already handled: a fresh canvas (new Round) must not wipe itself for an older Clear. */
+	const handledClear = useRef(clear);
+	useEffect(() => {
+		const canvas = canvasRef.current;
+		const ctx = canvas?.getContext("2d");
+		if (clear === handledClear.current || !canvas || !ctx) return;
+		handledClear.current = clear;
+		clearWhite(ctx);
+		dirty.current = false;
+		activePointer.current = null;
+		last.current = null;
+		canvasToJpeg(canvas).then((jpeg) => {
+			if (jpeg) onSnapshotRef.current(jpeg);
+		});
+	}, [clear]);
 
 	// iOS Safari: block gesture zoom + touch scroll that touch-action alone does not always stop.
 	useEffect(() => {

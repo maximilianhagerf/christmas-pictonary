@@ -1,19 +1,49 @@
 /**
  * Main area of the Player device once joined, by room phase:
  * - lobby: waiting for the host to start; tap an avatar to switch to it.
- * - round (drawing): Word + countdown, canvas (fresh per round, restored after a Reconnect), Santa's guess.
+ * - round (drawing): Word + countdown, canvas (fresh per round, restored after a Reconnect), Santa's guess, and a
+ *   two-tap **Clear** (first tap arms it: red "Sure?"; second tap wipes the canvas).
  * - round (late joiner, `waiting`): watcher state until the next round.
  * - round (ended): canvas frozen, who won / "Santa wins".
  * - results: my placement + points, waiting for the next round.
  * - final: my final rank.
  */
 import type { AvatarId, Player, Room } from "@xmas/shared";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { pct, wordLabel } from "../format";
 import { AvatarPicker } from "./AvatarPicker";
 import { DrawingCanvas } from "./DrawingCanvas";
 import { GuessLabel } from "./GuessLabel";
 import { Countdown, standings } from "./Round";
+import { Button } from "./ui";
+
+/** How long an armed Clear waits for the second tap. */
+const CLEAR_ARM_MS = 3000;
+
+/** Two-tap Clear: first tap turns it red ("Sure?"), a second tap within `CLEAR_ARM_MS` calls `onClear`. */
+function ClearButton({ onClear, disabled }: { onClear: () => void; disabled: boolean }) {
+	const [armed, setArmed] = useState(false);
+	useEffect(() => {
+		if (!armed) return;
+		const t = setTimeout(() => setArmed(false), CLEAR_ARM_MS);
+		return () => clearTimeout(t);
+	}, [armed]);
+	return (
+		<Button
+			variant={armed ? "danger" : "secondary"}
+			size="md"
+			disabled={disabled}
+			className="shrink-0 min-w-[6.5em]"
+			onClick={() => {
+				if (!armed) return setArmed(true);
+				setArmed(false);
+				onClear();
+			}}
+		>
+			{armed ? "Sure?" : "Clear"}
+		</Button>
+	);
+}
 
 /** "1st", "2nd", "3rd", "4th"… */
 function ordinal(n: number): string {
@@ -56,6 +86,8 @@ export function PlayerStage({
 	className?: string;
 }) {
 	const round = room?.round ?? null;
+	/** Bumped by Clear; reset with each fresh canvas (it is keyed per Round). */
+	const [clears, setClears] = useState(0);
 
 	if (room?.phase === "round" && round && me?.waiting) {
 		return (
@@ -78,28 +110,32 @@ export function PlayerStage({
 				</div>
 				<div className={className}>
 					<DrawingCanvas
-						key={round.number}
+						key={`${room.gameNumber}:${round.number}`}
 						onSnapshot={onSnapshot}
 						restore={restore}
 						resync={resync}
+						clear={clears}
 						disabled={offline || ended}
 					/>
 				</div>
-				<p
-					className={`${className} text-xl text-center border-2 border-ink px-4 py-2 ${ended ? (winner ? "bg-accent" : "bg-accent-2 text-paper") : "bg-surface"}`}
-				>
-					{ended ? (
-						winner ? (
-							<strong className="caps text-2xl">
-								{winner.id === me?.id ? "You won the round." : `${winner.name} won.`}
-							</strong>
+				<div className={`${className} flex items-center gap-3`}>
+					<p
+						className={`flex-1 min-w-0 text-xl text-center border-2 border-ink px-4 py-2 ${ended ? (winner ? "bg-accent" : "bg-accent-2 text-paper") : "bg-surface"}`}
+					>
+						{ended ? (
+							winner ? (
+								<strong className="caps text-2xl">
+									{winner.id === me?.id ? "You won the round." : `${winner.name} won.`}
+								</strong>
+							) : (
+								<strong className="caps text-2xl">Santa wins.</strong>
+							)
 						) : (
-							<strong className="caps text-2xl">Santa wins.</strong>
-						)
-					) : (
-						<GuessLabel guess={me?.lastGuess} />
-					)}
-				</p>
+							<GuessLabel guess={me?.lastGuess} />
+						)}
+					</p>
+					{!ended && <ClearButton onClear={() => setClears((n) => n + 1)} disabled={offline} />}
+				</div>
 			</>
 		);
 	}
