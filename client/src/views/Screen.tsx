@@ -282,7 +282,10 @@ export function Screen() {
 		<main className="h-dvh overflow-hidden flex flex-col">
 			<TopBand className="flex items-center gap-[2vw] px-[2vw] py-[1.2vw]">
 				<p className="title text-[2.6vw] flex-1">
-					Christmas Pictionary <span className="text-accent">against Santa</span>
+					Christmas Pictionary {/* Red on pine is too dark to read alone: a thin white outline carries it. */}
+					<span className="text-accent-2 [-webkit-text-stroke:0.06em_var(--color-surface)] [paint-order:stroke_fill]">
+						against Santa
+					</span>
 				</p>
 			</TopBand>
 			{/* Pulled up under the garland so the gold half starts behind it. Sizes use min(vw, vh) so the QR and the
