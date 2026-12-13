@@ -51,6 +51,11 @@ function errorText(code: ErrorCode, roomCode: string, step: Step): string {
 	}
 }
 
+/** Identifies the current Round across Games (Round numbers restart on Play again); null outside a Round. */
+function roundKey(room: Room | null): string | null {
+	return room?.round ? `${room.gameNumber}:${room.round.number}` : null;
+}
+
 /** First avatar not in `taken`. */
 function firstFree(taken: readonly AvatarId[]): AvatarId | undefined {
 	return AVATAR_IDS.find((id) => !taken.includes(id));
@@ -96,8 +101,13 @@ export function Join({ initialCode }: { initialCode: string }) {
 	const [picked, setPicked] = useState<AvatarId | null>(null);
 	const [room, setRoom] = useState<Room | null>(null);
 	const [playerId, setPlayerId] = useState<string | null>(null);
-	/** Latest own Snapshot from the server after a Reconnect (restores a blank canvas). */
-	const [restore, setRestore] = useState<Uint8Array | null>(null);
+	/**
+	 * Latest own Snapshot from the server after a Reconnect (restores a blank canvas), tagged with the Round it
+	 * belongs to: a later Round's fresh canvas must never get it painted back.
+	 */
+	const [restore, setRestore] = useState<{ round: string; jpeg: Uint8Array } | null>(null);
+	const roomRef = useRef(room);
+	roomRef.current = room;
 	/** Bumped on every `joined`: lets the canvas resend a drawing made while the server could not see it. */
 	const [joinCount, setJoinCount] = useState(0);
 	const { flashing, flash } = useCheaterFlash();
@@ -141,7 +151,9 @@ export function Join({ initialCode }: { initialCode: string }) {
 		},
 		onBinary: (data) => {
 			const frame = decodeSnapshotFrame(data);
-			if (frame && frame.playerId === playerIdRef.current) setRestore(new Uint8Array(frame.jpeg));
+			const round = roundKey(roomRef.current);
+			if (frame && round && frame.playerId === playerIdRef.current)
+				setRestore({ round, jpeg: new Uint8Array(frame.jpeg) });
 		},
 		onMessage: (msg) => {
 			setBusy(false);
@@ -174,6 +186,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 					setError(null);
 					break;
 				case "room_state":
+					roomRef.current = msg.room; // a replayed Snapshot can arrive before the next render
 					setRoom(msg.room);
 					break;
 				case "cheater":
@@ -271,7 +284,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 					me={me}
 					offline={offline}
 					onSnapshot={sendBinary}
-					restore={restore}
+					restore={restore && restore.round === roundKey(room) ? restore.jpeg : null}
 					resync={joinCount}
 					onChooseAvatar={(avatarId) => send({ type: "choose_avatar", avatarId })}
 					className={col}

@@ -51,8 +51,11 @@ export function startServer(opts: AppOptions) {
 	let state: EngineState = initialState();
 	const sockets = new Map<string, ServerWebSocket<ConnData>>();
 	let connSeq = 0;
-	/** Room code → latest Snapshot per playerId for round `round`. */
-	const latest = new Map<string, { round: number; byPlayer: Map<string, Uint8Array> }>();
+	/** Room code → latest Snapshot per playerId for one Round (`roundKey`: Game and Round, so Play again starts clean). */
+	const latest = new Map<string, { round: string; byPlayer: Map<string, Uint8Array> }>();
+	/** Identifies a Round across Games: Round numbers restart at 1 on Play again. */
+	const roundKey = (room: { gameNumber: number; round: { number: number } | null }) =>
+		room.round ? `${room.gameNumber}:${room.round.number}` : null;
 
 	function sendTo(ws: ServerWebSocket<ConnData>, message: ServerMessage) {
 		ws.send(JSON.stringify(message));
@@ -138,7 +141,7 @@ export function startServer(opts: AppOptions) {
 		const entry = code ? state.rooms[code] : undefined;
 		const role = entry?.conns[ws.data.connId];
 		const cached = code ? latest.get(code) : undefined;
-		if (!entry || !role || !cached || cached.round !== entry.room.round?.number) return;
+		if (!entry || !role || !cached || cached.round !== roundKey(entry.room)) return;
 		for (const [playerId, jpeg] of cached.byPlayer) {
 			if (role.kind === "player" && (role.playerId !== playerId || entry.room.phase !== "round")) continue;
 			ws.send(encodeSnapshotFrame(playerId, jpeg));
@@ -158,8 +161,9 @@ export function startServer(opts: AppOptions) {
 			return sendTo(ws, { type: "error", code: "invalid_message", message: "snapshot must be a JPEG ≤ 512 KB" });
 		const jpeg = new Uint8Array(bytes); // own copy; Bun may reuse the buffer
 		let cached = latest.get(code);
-		if (cached?.round !== room.round.number) {
-			cached = { round: room.round.number, byPlayer: new Map() };
+		const key = `${room.gameNumber}:${room.round.number}`;
+		if (cached?.round !== key) {
+			cached = { round: key, byPlayer: new Map() };
 			latest.set(code, cached);
 		}
 		cached.byPlayer.set(role.playerId, jpeg);
