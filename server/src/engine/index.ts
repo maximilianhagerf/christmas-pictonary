@@ -61,7 +61,10 @@ export type RoomEntry = {
 	nextPlayerSeq: number;
 	/** Latency of every successful Jev call this Game (for the median). */
 	latencies: number[];
-	/** Words already played in this Room (no repeats until the list runs out; kept across Games). */
+	/**
+	 * Words played in this Room's current pass through the list (kept across Games). No Word repeats until every
+	 * Word has been played; then a new pass starts, so a Game never repeats a Word.
+	 */
 	usedWords: WordId[];
 	/** Latest festive score per playerId this round. */
 	festive: Record<string, number>;
@@ -76,7 +79,15 @@ export type EngineState = {
 	rooms: Record<string, RoomEntry>;
 	/** Connection id → room code, for every connection that created or joined a room. */
 	connRooms: Record<string, string>;
+	/**
+	 * Last `RECENT_WORDS` Words played in any Room, newest last. A Room prefers other Words, so a New room (or the
+	 * next party) does not replay the same few. Lost on a server restart.
+	 */
+	recentWords: WordId[];
 };
+
+/** How many recent Words (all Rooms) a new Round avoids when it can: about the last three Games. */
+export const RECENT_WORDS = 3 * TOTAL_ROUNDS;
 
 /** Inputs to the engine. */
 export type EngineEvent =
@@ -112,7 +123,7 @@ export type StepResult = { state: EngineState; out: Outbound[]; closedRooms: str
 
 /** Fresh engine state with no rooms. */
 export function initialState(): EngineState {
-	return { rooms: {}, connRooms: {} };
+	return { rooms: {}, connRooms: {}, recentWords: [] };
 }
 
 /** Random source in [0, 1). Injected so tests are deterministic. */
@@ -178,7 +189,7 @@ class Ctx {
 		readonly now: number,
 		readonly rng: Rng,
 	) {
-		this.state = { rooms: { ...prev.rooms }, connRooms: { ...prev.connRooms } };
+		this.state = { rooms: { ...prev.rooms }, connRooms: { ...prev.connRooms }, recentWords: prev.recentWords };
 	}
 	/** Mutable copy of a room, marked active now. */
 	edit(code: string): RoomEntry | undefined {
@@ -542,6 +553,26 @@ function tick(ctx: Ctx) {
 }
 
 /**
+ * Next Word for `entry`'s Room: random among Words not yet played in this pass, preferring ones no Room played
+ * recently. A pass that ran out starts over, but never with a Word of the Game in progress (Rounds so far).
+ * Records the pick in the Room's pass and the server-wide recent list.
+ */
+function pickWord(ctx: Ctx, entry: RoomEntry): WordId {
+	let fresh = WORD_IDS.filter((id) => !entry.usedWords.includes(id));
+	if (fresh.length === 0) {
+		const thisGame = entry.usedWords.slice(entry.usedWords.length - entry.room.roundsPlayed);
+		entry.usedWords = [...thisGame];
+		fresh = WORD_IDS.filter((id) => !thisGame.includes(id));
+	}
+	const notRecent = fresh.filter((id) => !ctx.state.recentWords.includes(id));
+	const pool = notRecent.length > 0 ? notRecent : fresh;
+	const wordId = pool[Math.floor(ctx.rng() * pool.length)] ?? fresh[0] ?? WORD_IDS[0] ?? "tree";
+	entry.usedWords.push(wordId);
+	ctx.state.recentWords = [...ctx.state.recentWords.filter((id) => id !== wordId), wordId].slice(-RECENT_WORDS);
+	return wordId;
+}
+
+/**
  * Host starts the next round: random unused Word, fresh 60 s timer, late joiners become drawers,
  * per-round guesses / cheater counts reset. Allowed from lobby or results while rounds remain.
  */
@@ -556,10 +587,7 @@ function startRound(ctx: Ctx, connId: string) {
 	if (!room.players.some((p) => p.connected)) return ctx.error(connId, "bad_state", "no players connected");
 	const entry = ctx.edit(code);
 	if (!entry) return;
-	const fresh = WORD_IDS.filter((id) => !entry.usedWords.includes(id));
-	const pool = fresh.length > 0 ? fresh : [...WORD_IDS];
-	const wordId = pool[Math.floor(ctx.rng() * pool.length)] ?? WORD_IDS[0] ?? "tree";
-	entry.usedWords.push(wordId);
+	const wordId = pickWord(ctx, entry);
 	entry.festive = {};
 	entry.endedAt = null;
 	entry.textStreak = {};

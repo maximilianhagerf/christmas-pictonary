@@ -10,20 +10,33 @@ function judgement(top: WordId, p: number, tokens = 1000): JevJudgement {
 	return { probabilities, textProbability: 0, festive: 2, latencyMs: 100, tokens };
 }
 
-/** Room with 3 Players in the lobby; host conn "s". */
-function game() {
-	let state: EngineState = initialState();
-	state = step(state, { type: "create_room", connId: "s", judge: "jev-typesafe" }, 0, () => 0.1).state;
-	const code = Object.keys(state.rooms)[0] as string;
+/**
+ * Room with 3 Players in the lobby; host conn "s". `from`: engine state to build on (other Rooms already in it);
+ * `rng`: random source for round starts (Word picks).
+ */
+function game(from: EngineState = initialState(), rng: () => number = () => 0.5) {
+	let state: EngineState = from;
+	const before = new Set(Object.keys(state.rooms));
+	const seed = 0.1 + before.size * 0.37; // each Room its own code
+	state = step(state, { type: "create_room", connId: `s${before.size}`, judge: "jev-typesafe" }, 0, () => seed).state;
+	const code = Object.keys(state.rooms).find((c) => !before.has(c)) as string;
+	const host = `s${before.size}`;
 	for (let i = 1; i <= 3; i++) {
-		const ev: EngineEvent = { type: "join", connId: `c${i}`, code, name: `P${i}`, avatarId: AVATAR_IDS[i] as string };
+		const ev: EngineEvent = {
+			type: "join",
+			connId: `${code}c${i}`,
+			code,
+			name: `P${i}`,
+			avatarId: AVATAR_IDS[i] as string,
+		};
 		state = step(state, ev, 0, () => 0.2).state;
 	}
 	let now = 0;
 	const room = () => state.rooms[code]?.room;
 	const go = (ev: EngineEvent, at = now) => {
 		now = at;
-		const r = step(state, ev, now, () => 0.5);
+		const ev2 = "connId" in ev && ev.connId === "s" ? { ...ev, connId: host } : ev;
+		const r = step(state, ev2, now, rng);
 		state = r.state;
 		return r;
 	};
@@ -38,7 +51,7 @@ function game() {
 	const finish = () => {
 		for (let i = 0; i < TOTAL_ROUNDS; i++) playRound();
 	};
-	return { code, room, go, guess, fail, playRound, finish, entry: () => state.rooms[code] };
+	return { code, room, go, guess, fail, playRound, finish, entry: () => state.rooms[code], state: () => state };
 }
 
 test("new Room starts at Game 1 and knows its Judge", () => {
@@ -105,6 +118,36 @@ test("play_again: same Room and Players, scores and stats reset, back to lobby a
 		before?.players.map((p) => [p.id, p.name, p.avatarId, p.connected]) ?? [],
 	);
 	for (const p of room?.players ?? []) expect(p).toMatchObject({ score: 0, cheaterCount: 0, lastGuess: null });
+});
+
+/** Play one whole Game in `g`'s Room (then Play again if `again`); returns its Words in order. */
+function playGame(g: ReturnType<typeof game>, again = true): WordId[] {
+	const words: WordId[] = [];
+	for (let i = 0; i < TOTAL_ROUNDS; i++) {
+		g.playRound();
+		words.push(g.room()?.lastResult?.wordId as WordId);
+	}
+	if (again) g.go({ type: "play_again", connId: "s" });
+	return words;
+}
+
+test("a Game never repeats a Word, even after the Room has used the whole list", () => {
+	let n = 0;
+	const g = game(initialState(), () => ((n++ * 37) % 100) / 100);
+	const games = Math.ceil(WORD_IDS.length / TOTAL_ROUNDS) * 2;
+	for (let i = 0; i < games; i++) {
+		const words = playGame(g);
+		expect(new Set(words).size).toBe(TOTAL_ROUNDS);
+	}
+});
+
+test("a new Room avoids the Words other Rooms played recently", () => {
+	const a = game();
+	const recent = playGame(a, false);
+	// Same rng in the new Room: without memory across Rooms it would pick the very same Words.
+	const b = game(a.state());
+	const words = playGame(b, false);
+	for (const w of words) expect(recent).not.toContain(w);
 });
 
 test("play_again: the next Game plays fresh Words first", () => {
