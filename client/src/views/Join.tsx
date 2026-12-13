@@ -17,6 +17,7 @@ import { ConnectionOverlay, clearSession, readSession, type Session, saveSession
 import { PlayerStage } from "../components/PlayerStage";
 import { CheaterOverlay, OutageBanner, useCheaterFlash } from "../components/Round";
 import { BackIcon, Button, TopBand } from "../components/ui";
+import { readRemembered, saveRemembered } from "../remember";
 import { navigate } from "../router";
 import { useGameSocket } from "../ws";
 
@@ -64,6 +65,7 @@ function nameError(name: string): string | null {
  * `reconnect`, restoring the canvas from the Snapshot the server sends back; an expired session falls back to
  * the normal flow. Joining with the name of a disconnected Player takes that Player over (server side).
  * `initialCode` comes from `/join/<CODE>` and is looked up as soon as the socket opens.
+ * The last name + Avatar used on this phone (`remember.ts`) pre-fill the form: the name field, and the Avatar while free.
  * The first free avatar is preselected. If it was taken meanwhile (`avatar_taken`, followed by fresh
  * `room_info`), a Player who kept the default is retried silently with the next free one; a Player who
  * picked one is asked to pick again.
@@ -78,7 +80,9 @@ export function Join({ initialCode }: { initialCode: string }) {
 	});
 	const [step, setStep] = useState<Step>("code");
 	const [code, setCode] = useState(resume?.code ?? initialCode);
-	const [name, setName] = useState("");
+	/** Last name + Avatar on this phone: the name is pre-filled, the Avatar preselected while free. */
+	const [remembered] = useState(readRemembered);
+	const [name, setName] = useState(remembered.name);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(resume !== null);
 	const [taken, setTaken] = useState<readonly AvatarId[]>([]);
@@ -105,8 +109,9 @@ export function Join({ initialCode }: { initialCode: string }) {
 
 	const pickedRef = useRef(picked);
 	pickedRef.current = picked;
-	/** Avatar to join with: the picked one if still free, else the first free one. */
-	const chosenAvatar = picked && !taken.includes(picked) ? picked : firstFree(taken);
+	/** Avatar to join with: the picked one if still free, else the remembered one if free, else the first free one. */
+	const isFree = (id: AvatarId | null): id is AvatarId => id !== null && !taken.includes(id);
+	const chosenAvatar = isFree(picked) ? picked : isFree(remembered.avatarId) ? remembered.avatarId : firstFree(taken);
 
 	// Once joined, errors are transient (avatar switch, dropped snapshot): clear them after a moment.
 	useEffect(() => {
@@ -226,6 +231,12 @@ export function Join({ initialCode }: { initialCode: string }) {
 	};
 
 	const me = room?.players.find((p) => p.id === playerId);
+	// Remember who I am (also after an Avatar switch) so the next join is one tap.
+	const myName = me?.name;
+	const myAvatar = me?.avatarId;
+	useEffect(() => {
+		if (myName && myAvatar) saveRemembered({ name: myName, avatarId: myAvatar });
+	}, [myName, myAvatar]);
 	const offline = status !== "open";
 	const overlay = <ConnectionOverlay status={status} onReconnect={reconnect} variant="phone" />;
 
@@ -322,8 +333,9 @@ export function Join({ initialCode }: { initialCode: string }) {
 							onChange={(e) => setName(e.target.value.slice(0, NAME_MAX))}
 							maxLength={NAME_MAX}
 							autoComplete="nickname"
+							// Pre-filled name: no focus, so the keyboard doesn't cover the avatars.
 							// biome-ignore lint/a11y/noAutofocus: single-field step
-							autoFocus
+							autoFocus={remembered.name === ""}
 							placeholder="Rudolph"
 							className="field text-3xl font-medium px-4 py-3"
 						/>
