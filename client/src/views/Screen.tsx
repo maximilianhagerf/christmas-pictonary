@@ -235,7 +235,7 @@ export function Screen() {
 					</div>
 				) : (
 					room.lastResult && (
-						// One screen, no scrolling: podium on the left, Leaderboard + Next round in the right column.
+						// One screen, no scrolling: podium on the left, Santa's List + Next round in the right column.
 						<div className="flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_min(22vw,40vh)] gap-[1.5vw] p-[1.2vw]">
 							<div className="min-h-0 flex flex-col gap-[0.8vw]">
 								{errorBar}

@@ -7,7 +7,7 @@
  *   `FinalStandings` (after the last round), sized for a projector. Both take optional Game wins per playerId.
  */
 import { FESTIVE_MAX, type Player, type Room, type Round, type RoundResult } from "@xmas/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { pct, wordLabel } from "../format";
 import { gameWinners } from "../gameWins";
 import { Avatar } from "./Avatar";
@@ -246,7 +246,27 @@ export function standings(players: readonly Player[]): Player[] {
 	return [...players].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }
 
-/** Compact total-score table beside the podium on the Screen between rounds: white panel, rows split by spacing. Shows this round's points as `+n`. */
+/**
+ * "Santa's List": a parchment scroll that grows with its content. Top roll, paper tiling down (`round` fits a whole
+ * number of tiles, so both seams line up), bottom roll curling the other way. The three images share one width;
+ * the content reaches up into the top image's paper and down into the bottom one's.
+ */
+export function SantasList({ children, className = "" }: { children: ReactNode; className?: string }) {
+	return (
+		<section className={`flex flex-col ${className}`}>
+			<img src="/art/scroll-top.webp" alt="" className="block w-full h-auto shrink-0" />
+			<div className="min-h-0 flex flex-col bg-[url(/art/scroll-paper.webp)] bg-[length:100%_auto] [background-repeat:no-repeat_round] px-[18%]">
+				<div className="relative z-10 min-h-0 flex flex-col gap-[0.5em] -mt-[7%] -mb-[12%]">
+					<h2 className="title text-[1.6em] text-center shrink-0">Santa’s List</h2>
+					{children}
+				</div>
+			</div>
+			<img src="/art/scroll-bottom.webp" alt="" className="block w-full h-auto shrink-0" />
+		</section>
+	);
+}
+
+/** Leaderboard beside the podium on the Screen between rounds, on Santa's List. Shows this round's points as `+n`. */
 export function ScoreBoard({
 	players,
 	result,
@@ -261,9 +281,8 @@ export function ScoreBoard({
 }) {
 	const gained = new Map(result?.placements.map((pl) => [pl.playerId, pl.points]));
 	return (
-		<aside className={`well p-[1.1vw] flex flex-col gap-[0.7vw] ${className}`}>
-			<h2 className="title text-[2.4vw]">Leaderboard</h2>
-			<ol className="flex flex-col gap-[0.6vw]">
+		<SantasList className={`text-[1.5vw] ${className}`}>
+			<ol className="min-h-0 overflow-y-auto flex flex-col gap-[0.6vw]">
 				{standings(players).map((p, i) => (
 					<li key={p.id} className="flex items-center gap-[0.6vw] text-[1.15vw]">
 						<span className="caps w-[1.4vw] text-right tabular-nums">{i + 1}</span>
@@ -277,7 +296,7 @@ export function ScoreBoard({
 					</li>
 				))}
 			</ol>
-		</aside>
+		</SantasList>
 	);
 }
 
@@ -338,6 +357,7 @@ export function FinalStandings({ room, wins = {} }: { room: Room; wins?: Record<
 					</li>
 				))}
 			</ol>
+
 		</div>
 	);
 }

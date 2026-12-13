@@ -73,4 +73,5 @@ The public 🚫 CHEATER moment, shown from the second text-seen Guess in a row.
 _Avoid_: using "cheater" for a single text-seen Guess
 
 **Leaderboard**:
-Total scores, shown beside the podium on the Screen between Rounds only.
+Total scores, shown beside the podium on the Screen between Rounds only. Players see it titled "Santa's List", drawn as a scroll.
+_Avoid_: Santa's List (the on-screen title, not the term)
