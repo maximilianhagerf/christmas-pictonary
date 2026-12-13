@@ -255,15 +255,18 @@
 	}
 	/* Festive titles: the Word, headings, winner names. */
 	/* Mountains of Christmas has deep descenders (g, y, p): a roomy line box plus a little bottom padding keeps
-	   them inside the box, so nothing clips them (overflow: hidden from truncate cuts at the padding edge). */
+	   them inside the box, so nothing clips them (overflow: hidden from truncate cuts at the padding edge).
+	   Set through --tw-leading: Tailwind's text-5xl etc. set line-height to var(--tw-leading, <tight default>), so
+	   a plain line-height here would lose to them; a leading-* utility still overrides. */
 	.title {
+		--tw-leading: 1.25;
 		font-family: var(--font-display);
 		font-weight: 700;
-		line-height: 1.25;
+		line-height: var(--tw-leading);
 		padding-bottom: 0.08em;
 	}
 	.title.truncate {
-		line-height: 1.35;
+		--tw-leading: 1.35;
 		padding-bottom: 0.12em;
 	}
 	/* Pine top band with the snow pattern; leaves room at the bottom for the garland that overlaps it. */
