@@ -7,7 +7,8 @@ primary_region = "fra"
 
 [env]
   PORT = "8080"
-  # Judge: Jev via OpenRouter (OPENROUTER_API_KEY secret), model pinned in code (typesafe/jev-1.14).
+  # Judge (live): Jev direct from TypeSafe, secrets TYPESAFE_API_KEY + JUDGE=jev-direct (model jev-latest unless JEV_MODEL).
+  # Code default with only OPENROUTER_API_KEY: Jev via OpenRouter, pinned typesafe/jev-1.14.
   # Backup: fly secrets set JUDGE=gemini  (uses OPENROUTER_MODEL); undo: fly secrets unset JUDGE
   OPENROUTER_MODEL = "google/gemini-3.1-flash-lite"
 

@@ -12,6 +12,10 @@ _Avoid_: host view, big screen, TV
 A person drawing on a phone in a Room, identified by name and Avatar.
 _Avoid_: user, participant
 
+**Late joiner**:
+A Player who joins while a Round is on: watches that Round on their phone, then draws from the next Round with a score of 0.
+_Avoid_: spectator (they become a full Player next Round)
+
 **Reconnect**:
 A dropped Player or Screen coming back as the same identity in the same Room; a Player keeps name, Avatar, score and canvas, and is never removed while the Room lives. A Player who lost their session reconnects by joining with the same name as a disconnected Player.
 _Avoid_: rejoin (that is a new Player joining)
@@ -36,22 +40,26 @@ _Avoid_: new game, reset
 How many Games each Player has won in this Room; survives Play again. Every Player tied on the top score gets a win; a Game where nobody scored has no winner.
 
 **Word**:
-The Christmas thing every Player must draw in a Round, picked from the word list.
+The Christmas thing every Player must draw in a Round, picked at random from the word list. A Game never repeats a Word; a Room works through the whole list before reusing one, and prefers Words no Room played recently.
 _Avoid_: prompt, target
 
 **Round**:
 One 60-second drawing phase for one Word, ended by a win or a timeout; a Game has 5.
 
 **Snapshot**:
-The image of a Player's canvas sent after each stroke.
+The image of a Player's canvas sent after each stroke, and after a Clear.
 _Avoid_: frame, upload
+
+**Clear**:
+A Player wiping their own canvas during a Round (two taps: "Clear", then "Sure?"). The Screen and Santa see the blank canvas.
+_Avoid_: reset, undo
 
 **Santa**:
 The in-game opponent that guesses what each Player drew; "Santa wins" when nobody reaches the bar in time. The only name Players see.
 _Avoid_: Jev (the opponent's old name), AI, bot
 
 **Judge**:
-The AI model that answers for Santa: Jev via OpenRouter by default, Gemini as backup. Never named to Players.
+The AI model that answers for Santa: Jev, called direct from TypeSafe in production (Jev via OpenRouter is the code default, Gemini the backup). Never named to Players.
 _Avoid_: using "Santa" for the model
 
 **Guess**:
