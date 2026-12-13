@@ -288,16 +288,16 @@ export function Screen() {
 					</span>
 				</p>
 			</TopBand>
-			{/* Pulled up under the garland so the gold half starts behind it. Sizes use min(vw, vh) so the QR and the
+			{/* Pulled up under the garland so the red half starts behind it. Sizes use min(vw, vh) so the QR and the
 			    code always fit one screen, whatever the projector's aspect ratio. */}
 			<div className="flex-1 min-h-0 -mt-[calc(var(--garland-h)/2)] grid grid-cols-2">
-				<section className="bg-accent flex flex-col items-center justify-center gap-[min(1.6vw,2.2vh)] px-[3vw] pt-[calc(var(--garland-h)/2+min(1.5vw,2vh))] pb-[min(1.5vw,2vh)] text-center min-h-0">
+				<section className="bg-accent-2 text-paper flex flex-col items-center justify-center gap-[min(1.6vw,2.2vh)] px-[3vw] pt-[calc(var(--garland-h)/2+min(1.5vw,2vh))] pb-[min(1.5vw,2vh)] text-center min-h-0">
 					<h1 className="title text-[min(3.6vw,6.5vh)] max-w-none">Scan to join</h1>
 					{/* QR spans exactly the room code's width: the code sizes the column, the QR fills it. */}
 					<div className="grid w-max gap-[min(1.6vw,2.2vh)] justify-items-center">
 						{code && (
 							<div className="w-full [contain:inline-size]">
-								<JoinQr url={`${origin}/join/${code}`} className="float w-full h-auto aspect-square" />
+								<JoinQr url={`${origin}/join/${code}`} color="#ffffff" className="float w-full h-auto aspect-square" />
 							</div>
 						)}
 						<p className="text-[min(1.1vw,2vh)] whitespace-nowrap">

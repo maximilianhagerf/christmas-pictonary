@@ -3,10 +3,19 @@ import { useEffect, useState } from "react";
 import { Modal } from "./ui";
 
 /**
- * QR code for `url` (phones scan it to join): black modules on a transparent ground, so it lies directly on whatever
- * light surface holds it (gold lobby, white modal). Renders nothing until generated.
+ * QR code for `url` (phones scan it to join): `color` modules on a transparent ground, so it lies directly on whatever
+ * surface holds it: black on the white modal, white on the red lobby (an inverted QR). Renders nothing until generated.
  */
-export function JoinQr({ url, className = "" }: { url: string; className?: string }) {
+export function JoinQr({
+	url,
+	color = "#000000",
+	className = "",
+}: {
+	url: string;
+	/** Module colour as `#rrggbb`. */
+	color?: string;
+	className?: string;
+}) {
 	const [src, setSrc] = useState<string | null>(null);
 	useEffect(() => {
 		let live = true;
@@ -14,14 +23,14 @@ export function JoinQr({ url, className = "" }: { url: string; className?: strin
 			margin: 1,
 			width: 512,
 			errorCorrectionLevel: "M",
-			color: { dark: "#000000ff", light: "#00000000" },
+			color: { dark: `${color}ff`, light: "#00000000" },
 		})
 			.then((d) => live && setSrc(d))
 			.catch(() => live && setSrc(null));
 		return () => {
 			live = false;
 		};
-	}, [url]);
+	}, [url, color]);
 	if (!src) return null;
 	return <img src={src} alt={`QR code to join: ${url}`} className={className} />;
 }
