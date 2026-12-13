@@ -73,8 +73,8 @@ export function GalleryIcon({ className = "" }: { className?: string }) {
 }
 
 export type ButtonProps = ComponentProps<"button"> & {
-	/** primary = gold (the screen's one main action); secondary = white. */
-	variant?: "primary" | "secondary";
+	/** primary = gold (the screen's one main action); secondary = white; danger = red (confirms a destructive step). */
+	variant?: "primary" | "secondary" | "danger";
 	/** sm = header chips, md = overlays, lg = main actions, icon = square around an icon or avatar. */
 	size?: "sm" | "md" | "lg" | "icon";
 };

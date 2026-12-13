@@ -3,7 +3,7 @@ import { type CSSProperties, useCallback, useEffect, useRef, useState } from "re
 import { Avatar } from "../components/Avatar";
 import { CanvasGrid, useSnapshots } from "../components/CanvasGrid";
 import { ConnectionOverlay, clearSession, readSession, saveSession } from "../components/Connection";
-import { GalleryModal, SpendModal, WinsBadge } from "../components/HostPanels";
+import { GalleryModal, NewRoomModal, SpendModal, WinsBadge } from "../components/HostPanels";
 import { JoinQr, QrIcon, QrModal } from "../components/JoinQr";
 import {
 	CheaterOverlay,
@@ -32,8 +32,9 @@ function wordSize(label: string): string {
 
 /**
  * Screen view (projector, host). On every (re)connect it Reconnects to its stored Room, or creates a new one
- * if there is none or it expired; a refresh keeps the game. **New game** (lobby / final) starts a fresh Room;
- * **Play again** (final) starts the next Game in this Room with the same Players.
+ * if there is none or it expired; a refresh keeps the game. **New room** (results / final, small, behind a confirm
+ * modal) starts a fresh Room and drops every Player; **Play again** (final) starts the next Game in this Room with
+ * the same Players.
  * Large type throughout so it reads from the back of the room. Phases:
  * - lobby: pine band on top; gold half with the QR (`/join/<CODE>`) and the code set huge; players; **Start round**.
  * - round: Word centered on top, countdown top-right, every Player's live canvas filling the rest of the
@@ -54,7 +55,7 @@ export function Screen() {
 	const roundNumber = useRef<number | null>(null);
 	const [qrOpen, setQrOpen] = useState(false);
 	const closeQr = useCallback(() => setQrOpen(false), []);
-	const [panel, setPanel] = useState<"spend" | "gallery" | null>(null);
+	const [panel, setPanel] = useState<"spend" | "gallery" | "new-room" | null>(null);
 	const closePanel = useCallback(() => setPanel(null), []);
 	const wins = useGameWins(room);
 
@@ -136,8 +137,8 @@ export function Screen() {
 	const joinUrl = `${origin.replace(/^https?:\/\//, "")}/join`;
 	const startRound = () => send({ type: "start_round" });
 	const playAgain = () => send({ type: "play_again" });
-	/** Leave this Room for good and open a fresh one. */
-	const newGame = async () => {
+	/** New room: leave this Room for good and open a fresh one (every Player is dropped). */
+	const newRoom = async () => {
 		clearSession(SCREEN_SESSION_KEY);
 		await pruneGallery();
 		location.reload();
@@ -203,13 +204,14 @@ export function Screen() {
 								<GalleryIcon className="w-[1.1em] h-[1.1em]" />
 								Gallery
 							</Button>
-							<Button variant="primary" size="sm" onClick={playAgain} disabled={status !== "open"}>
+							<Button variant="primary" size="md" onClick={playAgain} disabled={status !== "open"}>
 								Play again
 							</Button>
 						</>
 					)}
-					<Button size="sm" onClick={newGame}>
-						New game
+					{/* Deliberately small: Play again is the common case; New room drops everyone. */}
+					<Button size="sm" className="text-[clamp(0.8rem,0.85vw,1.8rem)]" onClick={() => setPanel("new-room")}>
+						New room
 					</Button>
 					<span className="hidden lg:contents">
 						<Button
@@ -268,6 +270,7 @@ export function Screen() {
 				{qrOpen && code && <QrModal url={`${origin}/join/${code}`} code={code} onClose={closeQr} />}
 				{panel === "spend" && <SpendModal room={room} onClose={closePanel} />}
 				{panel === "gallery" && <GalleryModal room={room} onClose={closePanel} />}
+				{panel === "new-room" && <NewRoomModal onConfirm={newRoom} onClose={closePanel} />}
 				{overlay}
 			</main>
 		);
@@ -280,9 +283,6 @@ export function Screen() {
 				<p className="title text-[2.6vw] flex-1">
 					Christmas Pictionary <span className="text-accent">against Santa</span>
 				</p>
-				<Button size="sm" onClick={newGame}>
-					New game
-				</Button>
 			</TopBand>
 			{/* Pulled up under the garland so the gold half starts behind it. Sizes use min(vw, vh) so the QR and the
 			    code always fit one screen, whatever the projector's aspect ratio. */}

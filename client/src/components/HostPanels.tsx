@@ -3,6 +3,7 @@
  * - `SpendModal`: what the Judge cost for the last Round and this Game (estimated from tokens), with a button to the
  *   provider console for the balance (there is no balance API). The one place the UI may name the Judge (ADR-0005).
  * - `GalleryModal`: every drawing of the Game, scrollable, grouped by Round.
+ * - `NewRoomModal`: confirm before leaving this Room for a fresh one.
  * - `WinsBadge`: a Player's Game wins in this Room (crown + count), nothing at 0.
  */
 import type { JudgeKind, Player, Room, Spend } from "@xmas/shared";
@@ -157,6 +158,29 @@ function GalleryTile({ drawing, player }: { drawing: GalleryDrawing & { url: str
 				<span className="font-semibold text-[1.3vw] truncate">{player?.name ?? "Gone"}</span>
 			</div>
 		</li>
+	);
+}
+
+/** Confirm a New room: says what is lost. Cancel has focus, so Enter / Escape never drops the Room by accident. */
+export function NewRoomModal({ onConfirm, onClose }: { onConfirm: () => void; onClose: () => void }) {
+	return (
+		<Modal title="Start a new room?" onClose={onClose} className="w-[min(46vw,90vh)]">
+			<div className="flex flex-col gap-[1.6vw]">
+				<p className="text-[1.4vw]">
+					Everyone is removed and has to scan the new code. Scores, Game wins and the gallery are cleared. Want the same
+					players? Use <strong>Play again</strong> at the end of the Game.
+				</p>
+				<div className="flex justify-end gap-[1vw]">
+					{/* biome-ignore lint/a11y/noAutofocus: safe default in a destructive confirm */}
+					<Button autoFocus onClick={onClose}>
+						Cancel
+					</Button>
+					<Button variant="danger" onClick={onConfirm}>
+						New room
+					</Button>
+				</div>
+			</div>
+		</Modal>
 	);
 }
 

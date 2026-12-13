@@ -85,6 +85,10 @@
 	.btn-secondary {
 		--btn-bg: var(--color-surface);
 	}
+	.btn-danger {
+		--btn-bg: var(--color-accent-2);
+		color: var(--color-paper);
+	}
 	.btn-sm {
 		font-size: clamp(1rem, 1.2vw, 2.5rem);
 		--btn-pad: 0 1em;
