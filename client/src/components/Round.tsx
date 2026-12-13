@@ -312,7 +312,7 @@ function winnerNameSize(name: string, winners: number): string {
 
 /**
  * Final standings after the last round: the winner on the gold panel (every Player tied on the top score, if any
- * scored), everyone else in spaced rows. `wins`: Game wins per playerId in this Room.
+ * scored), everyone else on Santa's List. `wins`: Game wins per playerId in this Room.
  */
 export function FinalStandings({ room, wins = {} }: { room: Room; wins?: Record<string, number> }) {
 	const rows = standings(room.players);
@@ -346,18 +346,21 @@ export function FinalStandings({ room, wins = {} }: { room: Room; wins?: Record<
 					<p className="text-[1.6vw]">Nobody scored a point. Merry Christmas anyway.</p>
 				</div>
 			)}
-			<ol className="flex flex-col gap-[1vw]">
-				{rest.map((p, i) => (
-					<li key={p.id} className="flex items-center gap-[1vw]">
-						<span className="caps text-[2.4vw] w-[3vw] text-right tabular-nums">{i + top.length + 1}</span>
-						<Avatar id={p.avatarId} size={48} />
-						<span className="text-[2vw] font-semibold truncate flex-1">{p.name}</span>
-						<WinsBadge count={wins[p.id]} className="text-[1.6vw]" />
-						<span className="caps text-[2.4vw] tabular-nums">{p.score}</span>
-					</li>
-				))}
-			</ol>
-
+			{rest.length > 0 && (
+				<SantasList className="w-[min(30vw,52vh)] justify-self-center text-[2.2vw]">
+					<ol className="min-h-0 overflow-y-auto flex flex-col gap-[0.8vw]">
+						{rest.map((p, i) => (
+							<li key={p.id} className="flex items-center gap-[0.8vw]">
+								<span className="caps text-[1.8vw] w-[2.2vw] text-right tabular-nums">{i + top.length + 1}</span>
+								<Avatar id={p.avatarId} size={40} />
+								<span className="text-[1.5vw] font-semibold truncate flex-1">{p.name}</span>
+								<WinsBadge count={wins[p.id]} className="text-[1.2vw]" />
+								<span className="caps text-[1.8vw] tabular-nums">{p.score}</span>
+							</li>
+						))}
+					</ol>
+				</SantasList>
+			)}
 		</div>
 	);
 }
