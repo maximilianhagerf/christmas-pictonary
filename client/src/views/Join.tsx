@@ -14,7 +14,9 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { AvatarPicker } from "../components/AvatarPicker";
 import { ConnectionOverlay, clearSession, readSession, type Session, saveSession } from "../components/Connection";
+import { QrIcon } from "../components/JoinQr";
 import { PlayerStage } from "../components/PlayerStage";
+import { canScanQr, QrScan } from "../components/QrScan";
 import { CheaterOverlay, OutageBanner, useCheaterFlash } from "../components/Round";
 import { BackIcon, Button, TopBand } from "../components/ui";
 import { readRemembered, saveRemembered } from "../remember";
@@ -64,7 +66,8 @@ function nameError(name: string): string | null {
  * Reconnect: on every (re)connect a stored session for this Room (or any Room on plain `/join`) is resumed with
  * `reconnect`, restoring the canvas from the Snapshot the server sends back; an expired session falls back to
  * the normal flow. Joining with the name of a disconnected Player takes that Player over (server side).
- * `initialCode` comes from `/join/<CODE>` and is looked up as soon as the socket opens.
+ * `initialCode` comes from `/join/<CODE>` and is looked up as soon as the socket opens. On a secure page the code step
+ * also offers **Scan QR code** (phone camera), so a dropped Player rejoins without leaving for the camera app.
  * The last name + Avatar used on this phone (`remember.ts`) pre-fill the form: the name field, and the Avatar while free.
  * The first free avatar is preselected. If it was taken meanwhile (`avatar_taken`, followed by fresh
  * `room_info`), a Player who kept the default is retried silently with the next free one; a Player who
@@ -85,6 +88,9 @@ export function Join({ initialCode }: { initialCode: string }) {
 	const [name, setName] = useState(remembered.name);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(resume !== null);
+	/** Phone camera open to scan the join QR (secure pages only). */
+	const [scanning, setScanning] = useState(false);
+	const [canScan] = useState(canScanQr);
 	const [taken, setTaken] = useState<readonly AvatarId[]>([]);
 	/** Avatar the Player tapped; null = go with the first free one. */
 	const [picked, setPicked] = useState<AvatarId | null>(null);
@@ -213,6 +219,15 @@ export function Join({ initialCode }: { initialCode: string }) {
 		send({ type: "lookup_room", code });
 	};
 
+	/** A Room code read by the QR scanner: look it up like a typed one. */
+	const scanned = (scannedCode: string) => {
+		setScanning(false);
+		setCode(scannedCode);
+		setError(null);
+		setBusy(true);
+		send({ type: "lookup_room", code: scannedCode });
+	};
+
 	const submitName = (e: FormEvent) => {
 		e.preventDefault();
 		const err = nameError(name);
@@ -286,6 +301,15 @@ export function Join({ initialCode }: { initialCode: string }) {
 
 				{step === "code" && !(busy && resume) && (
 					<form onSubmit={submitCode} className="flex flex-col gap-4">
+						{canScan && (
+							<>
+								<Button size="lg" variant="primary" onClick={() => setScanning(true)} disabled={busy || offline}>
+									<QrIcon className="w-[1em] h-[1em]" />
+									Scan QR code
+								</Button>
+								<p className="text-center text-muted">or type the code</p>
+							</>
+						)}
 						<label htmlFor="code" className="font-medium">
 							Room code
 						</label>
@@ -303,8 +327,9 @@ export function Join({ initialCode }: { initialCode: string }) {
 							autoComplete="off"
 							autoCapitalize="characters"
 							spellCheck={false}
+							// With a scan button, no focus: the keyboard would cover it.
 							// biome-ignore lint/a11y/noAutofocus: single-field step
-							autoFocus
+							autoFocus={!canScan}
 							placeholder="ABCD"
 							className="field caps text-center text-6xl tracking-[0.2em] py-3"
 						/>
@@ -374,6 +399,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 					</p>
 				)}
 			</div>
+			{scanning && <QrScan onCode={scanned} onClose={() => setScanning(false)} />}
 			{overlay}
 		</main>
 	);
