@@ -26,7 +26,11 @@ _Avoid_: match
 
 **Play again**:
 The host starting a new Game in the same Room with the same Players (same code, names, Avatars); scores reset.
-_Avoid_: new game (that leaves the Room for a fresh one)
+_Avoid_: new game (that is New room)
+
+**New room**:
+The host leaving the current Room for a fresh one with a new code; every Player is dropped and must join again. Scores, Game wins and the gallery go with the old Room.
+_Avoid_: new game, reset
 
 **Game wins**:
 How many Games each Player has won in this Room; survives Play again. Every Player tied on the top score gets a win; a Game where nobody scored has no winner.
@@ -61,4 +65,4 @@ The public 🚫 CHEATER moment, shown from the second text-seen Guess in a row.
 _Avoid_: using "cheater" for a single text-seen Guess
 
 **Leaderboard**:
-Total scores, shown in a corner of the Screen between Rounds only.
+Total scores, shown beside the podium on the Screen between Rounds only.
