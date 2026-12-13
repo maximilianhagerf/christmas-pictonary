@@ -23,6 +23,8 @@
 @layer base {
 	:root {
 		--garland-h: clamp(40px, 3vw, 72px);
+		/* Half a bob (up or down) for every floating element; the sway runs 1.37× slower (see `float-bob`). */
+		--float-duration: 2.6s;
 	}
 	body {
 		caret-color: var(--color-ink);
@@ -128,41 +130,49 @@
 		border-color: var(--color-muted);
 		transform: none;
 	}
-	/* Every enabled button face floats a little: individual translate/rotate, so hover/press transforms still apply. */
-	.btn:not(:disabled) .btn-face {
-		animation: btn-float 3.4s ease-in-out infinite;
+	/* The one float, shared by every floating thing (enabled button faces, the lobby QR, each room-code letter).
+	   Two plain sine waves: a vertical bob and a sway, each easing smoothly back and forth (alternate), with
+	   lengths that don't divide evenly, so together they never settle into an obvious loop and never stall.
+	   Only the start point differs per element, through --float-delay. Uses individual translate/rotate so the
+	   hover/press transform on button faces still composes. */
+	.btn:not(:disabled) .btn-face,
+	.float {
+		animation:
+			float-bob var(--float-duration) ease-in-out var(--float-delay, 0s) infinite alternate,
+			float-sway calc(var(--float-duration) * 1.37) ease-in-out var(--float-delay, 0s) infinite alternate;
+		will-change: translate, rotate;
 	}
-	.btn:nth-of-type(2n) .btn-face {
-		animation-duration: 3.9s;
-		animation-delay: -1.3s;
-	}
-	.btn:nth-of-type(3n) .btn-face {
-		animation-delay: -2.4s;
-	}
-	@keyframes btn-float {
-		0%,
-		100% {
-			translate: 0 0;
-			rotate: -0.4deg;
-		}
-		50% {
-			translate: 0 -3px;
-			rotate: 0.4deg;
-		}
-	}
-	/* The same float for non-button showpieces (lobby QR, each letter of the room code). Delay set per element. */
 	.float {
 		display: inline-block;
-		animation: btn-float 3.4s ease-in-out infinite;
+	}
+	.btn:nth-of-type(2n) {
+		--float-delay: -1.7s;
+	}
+	.btn:nth-of-type(3n) {
+		--float-delay: -3.1s;
+	}
+	@keyframes float-bob {
+		from {
+			translate: 0 1.5px;
+		}
+		to {
+			translate: 0 -5px;
+		}
+	}
+	@keyframes float-sway {
+		from {
+			rotate: -0.9deg;
+		}
+		to {
+			rotate: 0.9deg;
+		}
 	}
 	@media (prefers-reduced-motion: reduce) {
-		.float {
-			animation: none;
-		}
 		.btn-face {
 			transition: none;
 		}
-		.btn:not(:disabled) .btn-face {
+		.btn:not(:disabled) .btn-face,
+		.float {
 			animation: none;
 		}
 	}

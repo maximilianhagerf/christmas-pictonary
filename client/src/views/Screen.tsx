@@ -1,5 +1,5 @@
 import { MAX_PLAYERS, type Room } from "@xmas/shared";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { CanvasGrid, useSnapshots } from "../components/CanvasGrid";
 import { ConnectionOverlay, clearSession, readSession, saveSession } from "../components/Connection";
@@ -216,7 +216,7 @@ export function Screen() {
 						<p className="caps text-[min(10vw,14vh)] tracking-[0.06em] leading-[0.85]">
 							{(code ?? "····").split("").map((ch, i) => (
 								// biome-ignore lint/suspicious/noArrayIndexKey: fixed 4-letter code, position is the identity
-								<span key={i} className="float" style={{ animationDelay: `${-i * 0.85}s` }}>
+								<span key={i} className="float" style={{ "--float-delay": `${-i * 1.9}s` } as CSSProperties}>
 									{ch}
 								</span>
 							))}
