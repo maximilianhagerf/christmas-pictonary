@@ -269,11 +269,40 @@
 		--tw-leading: 1.35;
 		padding-bottom: 0.12em;
 	}
-	/* Pine top band with the snow pattern; leaves room at the bottom for the garland that overlaps it. */
+	/* Pine top band with the snow pattern drifting slowly down and to the right; leaves room at the bottom for the
+	   garland that overlaps it. The pattern sits on an oversized layer moved by `translate` (compositor only, no
+	   repaint), one tile per loop, so the seamless tile makes the loop invisible. */
 	.band {
-		background: var(--color-pine) url("/art/green-snow-pattern.webp") 0 0 / clamp(320px, 26vw, 640px) repeat;
+		--band-tile: clamp(320px, 26vw, 640px);
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		background: var(--color-pine);
 		color: var(--color-surface);
 		padding-bottom: calc(var(--garland-h) / 2);
+	}
+	.band::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		inset: calc(var(--band-tile) * -1) 0 0 calc(var(--band-tile) * -1);
+		background: url("/art/green-snow-pattern.webp") 0 0 / var(--band-tile) repeat;
+		animation: band-drift 40s linear infinite;
+		will-change: translate;
+		pointer-events: none;
+	}
+	@keyframes band-drift {
+		from {
+			translate: 0 0;
+		}
+		to {
+			translate: var(--band-tile) var(--band-tile);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.band::before {
+			animation: none;
+		}
 	}
 	/* Seamless garland strip straddling the band's bottom edge. */
 	.garland {
