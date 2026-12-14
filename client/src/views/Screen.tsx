@@ -20,7 +20,7 @@ import { wordLabel } from "../format";
 import { pruneGallery, saveDrawing } from "../gallery";
 import { useGameWins } from "../gameWins";
 import { shareOrigin } from "../origin";
-import { useGameSocket } from "../ws";
+import { type SocketStatus, useGameSocket } from "../ws";
 
 /** localStorage key holding the host session (`{ code, token }`) for later reconnect. */
 export const SCREEN_SESSION_KEY = "xmas.screen";
@@ -54,10 +54,6 @@ export function Screen() {
 	const { snapshots, onBinary, clear } = useSnapshots();
 	const { flashing, flash } = useCheaterFlash();
 	const roundNumber = useRef<number | null>(null);
-	const [qrOpen, setQrOpen] = useState(false);
-	const closeQr = useCallback(() => setQrOpen(false), []);
-	const [panel, setPanel] = useState<"spend" | "gallery" | "new-room" | null>(null);
-	const closePanel = useCallback(() => setPanel(null), []);
 	const wins = useGameWins(room);
 
 	const { send, status, reconnect } = useGameSocket({
@@ -98,12 +94,6 @@ export function Screen() {
 		roundNumber.current = currentRound;
 	}, [currentRound, clear]);
 
-	// QR modal is for between Rounds only; spend / gallery panels for between Rounds and the end.
-	useEffect(() => {
-		if (room?.phase !== "results") setQrOpen(false);
-		if (room?.phase !== "results" && room?.phase !== "final") setPanel(null);
-	}, [room?.phase]);
-
 	// Gallery: keep only this Game's drawings (tosses the last Game's on Play again, another Room's on New game).
 	const roomCode = room?.code;
 	const gameNumber = room?.gameNumber;
@@ -133,18 +123,81 @@ export function Screen() {
 		}
 	}, [result, snapshots, roomCode, gameNumber]);
 
+	return (
+		<ScreenView
+			room={room}
+			code={code}
+			status={status}
+			error={error}
+			snapshots={snapshots}
+			flashing={flashing}
+			wins={wins}
+			onReconnect={reconnect}
+			onStartRound={() => send({ type: "start_round" })}
+			onPlayAgain={() => send({ type: "play_again" })}
+			onNewRoom={async () => {
+				clearSession(SCREEN_SESSION_KEY);
+				await pruneGallery();
+				location.reload();
+			}}
+		/>
+	);
+}
+
+/** Which Screen modal is open: the join QR (between Rounds), Judge spend, gallery, or the New room confirm. */
+export type ScreenPanel = "qr" | "spend" | "gallery" | "new-room";
+
+export type ScreenViewProps = {
+	room: Room | null;
+	code: string | null;
+	status: SocketStatus;
+	error: string | null;
+	/** Latest Snapshot object URL per playerId. */
+	snapshots: Record<string, string>;
+	/** Players whose Cheater flash is showing. */
+	flashing: ReadonlySet<string>;
+	wins: Record<string, number>;
+	onReconnect: () => void;
+	onStartRound: () => void;
+	onPlayAgain: () => void;
+	/** Leave this Room for a fresh one (after the confirm modal). */
+	onNewRoom: () => void;
+	/** Modal open on mount (dev preview). */
+	initialPanel?: ScreenPanel | null;
+};
+
+/** What the Screen shows for a Room, without the socket: every phase, the modals and the connection overlay. */
+export function ScreenView({
+	room,
+	code,
+	status,
+	error,
+	snapshots,
+	flashing,
+	wins,
+	onReconnect,
+	onStartRound: startRound,
+	onPlayAgain: playAgain,
+	onNewRoom: newRoom,
+	initialPanel = null,
+}: ScreenViewProps) {
+	const [panel, setPanel] = useState<ScreenPanel | null>(initialPanel);
+	const closePanel = useCallback(() => setPanel(null), []);
+	const qrOpen = panel === "qr";
+
+	// QR modal is for between Rounds only; spend / gallery panels for between Rounds and the end.
+	useEffect(() => {
+		setPanel((p) => {
+			if (p === "qr" && room?.phase !== "results") return null;
+			if (room?.phase !== "results" && room?.phase !== "final") return null;
+			return p;
+		});
+	}, [room?.phase]);
+
 	const players = room?.players ?? [];
 	const origin = shareOrigin();
 	const joinUrl = `${origin.replace(/^https?:\/\//, "")}/join`;
-	const startRound = () => send({ type: "start_round" });
-	const playAgain = () => send({ type: "play_again" });
-	/** New room: leave this Room for good and open a fresh one (every Player is dropped). */
-	const newRoom = async () => {
-		clearSession(SCREEN_SESSION_KEY);
-		await pruneGallery();
-		location.reload();
-	};
-	const overlay = <ConnectionOverlay status={status} onReconnect={reconnect} variant="screen" />;
+	const overlay = <ConnectionOverlay status={status} onReconnect={onReconnect} variant="screen" />;
 	const cheaterNames = players.filter((p) => flashing.has(p.id)).map((p) => p.name);
 	const errorBar = error && (
 		<p className="text-[1.4vw] font-medium bg-accent-2 text-paper px-[2vw] py-[0.5vw] shrink-0">{error}</p>
@@ -192,7 +245,7 @@ export function Screen() {
 						<Button
 							size="icon"
 							className="text-[1.6vw]"
-							onClick={() => setQrOpen(true)}
+							onClick={() => setPanel("qr")}
 							aria-label="Show join QR code"
 							title="Show join QR code"
 						>
@@ -268,7 +321,7 @@ export function Screen() {
 						</div>
 					)
 				)}
-				{qrOpen && code && <QrModal url={`${origin}/join/${code}`} code={code} onClose={closeQr} />}
+				{qrOpen && code && <QrModal url={`${origin}/join/${code}`} code={code} onClose={closePanel} />}
 				{panel === "spend" && <SpendModal room={room} onClose={closePanel} />}
 				{panel === "gallery" && <GalleryModal room={room} onClose={closePanel} />}
 				{panel === "new-room" && <NewRoomModal onConfirm={newRoom} onClose={closePanel} />}

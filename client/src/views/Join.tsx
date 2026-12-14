@@ -5,6 +5,7 @@ import {
 	type ErrorCode,
 	MAX_PLAYERS,
 	NAME_MAX,
+	type Player,
 	PlayerNameSchema,
 	ROOM_CODE_LENGTH,
 	type Room,
@@ -21,7 +22,7 @@ import { CheaterOverlay, OutageBanner, useCheaterFlash } from "../components/Rou
 import { BackIcon, Button, TopBand } from "../components/ui";
 import { readRemembered, saveRemembered } from "../remember";
 import { navigate } from "../router";
-import { useGameSocket } from "../ws";
+import { type SocketStatus, useGameSocket } from "../ws";
 
 /** localStorage key holding the Player session (`{ code, token, playerId }`) for later reconnect. */
 export const PLAYER_SESSION_KEY = "xmas.player";
@@ -93,8 +94,6 @@ export function Join({ initialCode }: { initialCode: string }) {
 	const [name, setName] = useState(remembered.name);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState(resume !== null);
-	/** Phone camera open to scan the join QR (secure pages only). */
-	const [scanning, setScanning] = useState(false);
 	const [canScan] = useState(canScanQr);
 	const [taken, setTaken] = useState<readonly AvatarId[]>([]);
 	/** Avatar the Player tapped; null = go with the first free one. */
@@ -234,7 +233,6 @@ export function Join({ initialCode }: { initialCode: string }) {
 
 	/** A Room code read by the QR scanner: look it up like a typed one. */
 	const scanned = (scannedCode: string) => {
-		setScanning(false);
 		setCode(scannedCode);
 		setError(null);
 		setBusy(true);
@@ -266,40 +264,173 @@ export function Join({ initialCode }: { initialCode: string }) {
 		if (myName && myAvatar) saveRemembered({ name: myName, avatarId: myAvatar });
 	}, [myName, myAvatar]);
 	const offline = status !== "open";
-	const overlay = <ConnectionOverlay status={status} onReconnect={reconnect} variant="phone" />;
 
-	if (step === "joined") {
-		const col = "w-full max-w-[min(100%,70dvh)]";
+	if (step === "joined")
 		return (
-			<main className="h-dvh overflow-hidden overscroll-none p-3 flex flex-col items-center gap-3 select-none">
-				<header className={`${col} flex items-center gap-3`}>
-					{me && <Avatar id={me.avatarId} size={44} />}
-					<p className="font-bold text-2xl truncate flex-1">{me?.name ?? name.trim()}</p>
-					{me && <span className="caps text-xl tabular-nums">{me.score} pts</span>}
-					<span className="text-sm text-muted">{code}</span>
-				</header>
-				<OutageBanner show={!!room?.outage && room.phase === "round"} className={`${col} text-base py-2`} />
-				<PlayerStage
-					room={room}
-					me={me}
-					offline={offline}
-					onSnapshot={sendBinary}
-					restore={restore && restore.round === roundKey(room) ? restore.jpeg : null}
-					resync={joinCount}
-					onChooseAvatar={(avatarId) => send({ type: "choose_avatar", avatarId })}
-					className={col}
-				/>
-				{error && (
-					<p role="alert" className="text-center font-medium bg-accent-2 text-paper px-4 py-2">
-						{error}
-					</p>
-				)}
-				<CheaterOverlay names={cheating ? ["That's you!"] : []} big={false} />
-				{overlay}
-			</main>
+			<JoinedView
+				room={room}
+				me={me}
+				code={code}
+				fallbackName={name.trim()}
+				status={status}
+				onReconnect={reconnect}
+				error={error}
+				cheating={cheating}
+				restore={restore && restore.round === roundKey(room) ? restore.jpeg : null}
+				resync={joinCount}
+				onSnapshot={sendBinary}
+				onChooseAvatar={(avatarId) => send({ type: "choose_avatar", avatarId })}
+			/>
 		);
-	}
 
+	return (
+		<JoinFormView
+			step={step}
+			code={code}
+			onCodeChange={setCode}
+			name={name}
+			onNameChange={setName}
+			focusName={remembered.name === ""}
+			resuming={busy && resume !== null}
+			busy={busy}
+			offline={offline}
+			canScan={canScan}
+			error={error}
+			chosenAvatar={chosenAvatar ?? null}
+			taken={taken}
+			onPick={(id) => {
+				setPicked(id);
+				setError(null);
+			}}
+			onSubmitCode={submitCode}
+			onSubmitName={submitName}
+			onScanned={scanned}
+			onDifferentRoom={() => {
+				setStep("code");
+				setError(null);
+			}}
+			status={status}
+			onReconnect={reconnect}
+		/>
+	);
+}
+
+export type JoinedViewProps = {
+	room: Room | null;
+	me: Player | undefined;
+	code: string;
+	/** Name shown before my Player shows up in `room`. */
+	fallbackName: string;
+	status: SocketStatus;
+	onReconnect: () => void;
+	error: string | null;
+	/** My Cheater flash is showing. */
+	cheating: boolean;
+	/** Snapshot to paint back onto a blank canvas (Reconnect). */
+	restore: Uint8Array | null;
+	/** Bumped on every `joined`. */
+	resync: number;
+	onSnapshot: (jpeg: Uint8Array<ArrayBuffer>) => void;
+	onChooseAvatar: (avatarId: AvatarId) => void;
+};
+
+/** Player phone once joined, without the socket: header, outage banner, `PlayerStage`, errors, Cheater flash. */
+export function JoinedView({
+	room,
+	me,
+	code,
+	fallbackName,
+	status,
+	onReconnect,
+	error,
+	cheating,
+	restore,
+	resync,
+	onSnapshot,
+	onChooseAvatar,
+}: JoinedViewProps) {
+	const col = "w-full max-w-[min(100%,70dvh)]";
+	return (
+		<main className="h-dvh overflow-hidden overscroll-none p-3 flex flex-col items-center gap-3 select-none">
+			<header className={`${col} flex items-center gap-3`}>
+				{me && <Avatar id={me.avatarId} size={44} />}
+				<p className="font-bold text-2xl truncate flex-1">{me?.name ?? fallbackName}</p>
+				{me && <span className="caps text-xl tabular-nums">{me.score} pts</span>}
+				<span className="text-sm text-muted">{code}</span>
+			</header>
+			<OutageBanner show={!!room?.outage && room.phase === "round"} className={`${col} text-base py-2`} />
+			<PlayerStage
+				room={room}
+				me={me}
+				offline={status !== "open"}
+				onSnapshot={onSnapshot}
+				restore={restore}
+				resync={resync}
+				onChooseAvatar={onChooseAvatar}
+				className={col}
+			/>
+			{error && (
+				<p role="alert" className="text-center font-medium bg-accent-2 text-paper px-4 py-2">
+					{error}
+				</p>
+			)}
+			<CheaterOverlay names={cheating ? ["That's you!"] : []} big={false} />
+			<ConnectionOverlay status={status} onReconnect={onReconnect} variant="phone" />
+		</main>
+	);
+}
+
+export type JoinFormViewProps = {
+	step: "code" | "name";
+	code: string;
+	onCodeChange: (code: string) => void;
+	name: string;
+	onNameChange: (name: string) => void;
+	/** Focus the name field (nothing pre-filled). */
+	focusName: boolean;
+	/** Resuming a stored session: show "Rejoining…" instead of the code form. */
+	resuming: boolean;
+	busy: boolean;
+	offline: boolean;
+	canScan: boolean;
+	error: string | null;
+	chosenAvatar: AvatarId | null;
+	taken: readonly AvatarId[];
+	onPick: (id: AvatarId) => void;
+	onSubmitCode: (e: FormEvent) => void;
+	onSubmitName: (e: FormEvent) => void;
+	/** A Room code read by the QR scanner. */
+	onScanned: (code: string) => void;
+	onDifferentRoom: () => void;
+	status: SocketStatus;
+	onReconnect: () => void;
+};
+
+/** Join steps before joining (room code, then name + Avatar), without the socket. */
+export function JoinFormView({
+	step,
+	code,
+	onCodeChange,
+	name,
+	onNameChange,
+	focusName,
+	resuming,
+	busy,
+	offline,
+	canScan,
+	error,
+	chosenAvatar,
+	taken,
+	onPick,
+	onSubmitCode,
+	onSubmitName,
+	onScanned,
+	onDifferentRoom,
+	status,
+	onReconnect,
+}: JoinFormViewProps) {
+	/** Phone camera open to scan the join QR (secure pages only). */
+	const [scanning, setScanning] = useState(false);
 	return (
 		<main className="min-h-dvh flex flex-col">
 			<TopBand className="mx-auto w-full max-w-sm px-6 pt-5 pb-3 flex flex-col items-start gap-3">
@@ -310,10 +441,10 @@ export function Join({ initialCode }: { initialCode: string }) {
 				<h1 className="title text-6xl">Join the game</h1>
 			</TopBand>
 			<div className="w-full max-w-sm mx-auto px-6 py-6 flex flex-col gap-6">
-				{step === "code" && busy && resume && <p className="text-xl">Rejoining…</p>}
+				{step === "code" && resuming && <p className="text-xl">Rejoining…</p>}
 
-				{step === "code" && !(busy && resume) && (
-					<form onSubmit={submitCode} className="flex flex-col gap-4">
+				{step === "code" && !resuming && (
+					<form onSubmit={onSubmitCode} className="flex flex-col gap-4">
 						{canScan && (
 							<>
 								<Button size="lg" variant="primary" onClick={() => setScanning(true)} disabled={busy || offline}>
@@ -330,7 +461,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 							id="code"
 							value={code}
 							onChange={(e) =>
-								setCode(
+								onCodeChange(
 									e.target.value
 										.toUpperCase()
 										.replace(/[^A-Z]/g, "")
@@ -358,7 +489,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 				)}
 
 				{step === "name" && (
-					<form onSubmit={submitName} className="flex flex-col gap-4">
+					<form onSubmit={onSubmitName} className="flex flex-col gap-4">
 						<p className="text-muted">
 							Room <span className="font-medium text-ink">{code}</span>
 						</p>
@@ -368,12 +499,12 @@ export function Join({ initialCode }: { initialCode: string }) {
 						<input
 							id="name"
 							value={name}
-							onChange={(e) => setName(e.target.value.slice(0, NAME_MAX))}
+							onChange={(e) => onNameChange(e.target.value.slice(0, NAME_MAX))}
 							maxLength={NAME_MAX}
 							autoComplete="nickname"
 							// Pre-filled name: no focus, so the keyboard doesn't cover the avatars.
 							// biome-ignore lint/a11y/noAutofocus: single-field step
-							autoFocus={remembered.name === ""}
+							autoFocus={focusName}
 							placeholder="Rudolph"
 							className="field text-3xl font-medium px-4 py-3"
 						/>
@@ -381,26 +512,11 @@ export function Join({ initialCode }: { initialCode: string }) {
 							{name.length}/{NAME_MAX}
 						</p>
 						<p className="font-medium">Pick your avatar</p>
-						<AvatarPicker
-							selected={chosenAvatar ?? null}
-							taken={taken}
-							onPick={(id) => {
-								setPicked(id);
-								setError(null);
-							}}
-							disabled={busy}
-						/>
+						<AvatarPicker selected={chosenAvatar} taken={taken} onPick={onPick} disabled={busy} />
 						<Button type="submit" variant="primary" size="lg" disabled={busy || offline || name.length === 0}>
 							{busy ? "Joining…" : "Continue"}
 						</Button>
-						<Button
-							size="sm"
-							className="self-start"
-							onClick={() => {
-								setStep("code");
-								setError(null);
-							}}
-						>
+						<Button size="sm" className="self-start" onClick={onDifferentRoom}>
 							Different room
 						</Button>
 					</form>
@@ -412,8 +528,16 @@ export function Join({ initialCode }: { initialCode: string }) {
 					</p>
 				)}
 			</div>
-			{scanning && <QrScan onCode={scanned} onClose={() => setScanning(false)} />}
-			{overlay}
+			{scanning && (
+				<QrScan
+					onCode={(c) => {
+						setScanning(false);
+						onScanned(c);
+					}}
+					onClose={() => setScanning(false)}
+				/>
+			)}
+			<ConnectionOverlay status={status} onReconnect={onReconnect} variant="phone" />
 		</main>
 	);
 }
