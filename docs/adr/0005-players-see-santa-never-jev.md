@@ -1,6 +1,6 @@
 # Players see Santa, never Jev or "AI"
 
-The opponent is presented as **Santa** in everything a Player or the Screen shows ("Christmas Pictionary against Santa", "Santa wins", "Santa: Snowman 72%"). Party guests had no idea what Jev was, and Santa needs no explanation at a Christmas party. Jev stays the name of the Judge model behind Santa (ADR-0002), so code and the Contract keep their `jev` names (`server/src/jev/`, `jevWins`, `JEV_*` env vars): renaming them would touch the server, the Contract and every test for no gain a Player can see.
+The opponent is presented as **Santa** in everything a Player or the Screen shows ("Christmas Pictionary against Santa", "Santa wins", "Santa: Snowman 72%"). Party guests had no idea what Jev was, and Santa needs no explanation at a Christmas party. Jev stays the name of the Judge model behind Santa (ADR-0007), so code and the Contract keep their `jev` names (`server/src/jev/`, `jevWins`, `JEV_*` env vars): renaming them would touch the server, the Contract and every test for no gain a Player can see.
 
 ## Consequences
 

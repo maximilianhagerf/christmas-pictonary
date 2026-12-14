@@ -59,7 +59,7 @@ The in-game opponent that guesses what each Player drew; "Santa wins" when nobod
 _Avoid_: Jev (the opponent's old name), AI, bot
 
 **Judge**:
-The AI model that answers for Santa: Jev, called direct from TypeSafe in production (Jev via OpenRouter is the code default, Gemini the backup). Never named to Players.
+The AI model that answers for Santa: Jev, from TypeSafe. There is no backup Judge. Never named to Players.
 _Avoid_: using "Santa" for the model
 
 **Guess**:

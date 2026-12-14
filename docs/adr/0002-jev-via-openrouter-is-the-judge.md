@@ -1,5 +1,7 @@
 # Jev via OpenRouter is the judge; Gemini is the backup
 
+Status: superseded by ADR-0007 (production uses Jev direct from TypeSafe, no backup).
+
 The game is "vs Jev", but no TypeSafe API key was available, so during the hackathon drawings were judged by Gemini (`google/gemini-3.1-flash-lite`) through OpenRouter. Jev is also offered on OpenRouter (`typesafe/jev-1.14`, same choice / yes-no / score questions, image sent inline as base64), so we use the real Jev with the one OpenRouter key we have. Gemini stays as a backup, switchable with the `JUDGE=gemini` env var; a TypeSafe key alone still calls Jev directly.
 
 Players no longer see the name Jev: the opponent is presented as Santa (ADR-0005). Jev is still the Judge.

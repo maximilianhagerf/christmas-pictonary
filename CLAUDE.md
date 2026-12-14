@@ -18,6 +18,8 @@ Hackathon multiplayer drawing game. Players draw a Christmas Word on phones; Jev
 - `bun run check` — biome lint + `tsc` typecheck + `bun test`. Must pass before commit.
 - `bun run lint:fix` — biome autofix/format.
 
+Production: one container on our Dokploy (Hetzner) behind Cloudflare, built from `Dockerfile`, 1 replica; Fly is retired (README "Deploy", ADR-0001). Live judge: Jev direct from TypeSafe, no backup (ADR-0007).
+
 Env (`.env`, git-ignored; see `.env.example`): `JEV_MOCK=1` (mock judge, no network), `OPENROUTER_API_KEY` (judge = Jev via OpenRouter; `JUDGE=gemini` + `OPENROUTER_MODEL` = backup), else `TYPESAFE_API_KEY` (Jev direct); `JEV_MODEL` overrides the Jev model. Decisions: `docs/adr/`.
 
 ## Contract rules
