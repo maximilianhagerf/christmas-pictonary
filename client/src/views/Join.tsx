@@ -11,14 +11,14 @@ import {
 	type Room,
 	RoomCodeSchema,
 } from "@xmas/shared";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { AvatarPicker } from "../components/AvatarPicker";
 import { ConnectionOverlay, clearSession, readSession, type Session, saveSession } from "../components/Connection";
 import { QrIcon } from "../components/JoinQr";
-import { PlayerStage } from "../components/PlayerStage";
+import { medalBackground, PlayerStage } from "../components/PlayerStage";
 import { canScanQr, QrScan } from "../components/QrScan";
-import { CheaterOverlay, OutageBanner, useCheaterFlash } from "../components/Round";
+import { NaughtyOverlay, OutageBanner, useNaughtyFlash } from "../components/Round";
 import { BackIcon, Button, TopBand } from "../components/ui";
 import { readRemembered, saveRemembered } from "../remember";
 import { navigate } from "../router";
@@ -79,7 +79,7 @@ function nameError(name: string): string | null {
  * `room_info`), a Player who kept the default is retried silently with the next free one; a Player who
  * picked one is asked to pick again.
  * Once joined: see `PlayerStage` (lobby wait, round drawing, watcher, results, final), plus outage banner
- * and a 🚫 CHEATER flash when Santa spots letters in my drawing.
+ * and a 🚫 NAUGHTY flash when Santa spots letters in my drawing.
  */
 export function Join({ initialCode }: { initialCode: string }) {
 	/** Session to resume: stored one, unless the URL names a different Room. */
@@ -109,8 +109,8 @@ export function Join({ initialCode }: { initialCode: string }) {
 	roomRef.current = room;
 	/** Bumped on every `joined`: lets the canvas resend a drawing made while the server could not see it. */
 	const [joinCount, setJoinCount] = useState(0);
-	const { flashing, flash } = useCheaterFlash();
-	const cheating = playerId !== null && flashing.has(playerId);
+	const { flashing, flash } = useNaughtyFlash();
+	const naughty = playerId !== null && flashing.has(playerId);
 	const playerIdRef = useRef(playerId);
 	playerIdRef.current = playerId;
 	const codeRef = useRef(code);
@@ -188,7 +188,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 					roomRef.current = msg.room; // a replayed Snapshot can arrive before the next render
 					setRoom(msg.room);
 					break;
-				case "cheater":
+				case "naughty":
 					if (msg.playerId === playerIdRef.current) flash(msg.playerId);
 					break;
 				case "error":
@@ -275,7 +275,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 				status={status}
 				onReconnect={reconnect}
 				error={error}
-				cheating={cheating}
+				naughty={naughty}
 				restore={restore && restore.round === roundKey(room) ? restore.jpeg : null}
 				resync={joinCount}
 				onSnapshot={sendBinary}
@@ -324,8 +324,8 @@ export type JoinedViewProps = {
 	status: SocketStatus;
 	onReconnect: () => void;
 	error: string | null;
-	/** My Cheater flash is showing. */
-	cheating: boolean;
+	/** My Naughty flash is showing. */
+	naughty: boolean;
 	/** Snapshot to paint back onto a blank canvas (Reconnect). */
 	restore: Uint8Array | null;
 	/** Bumped on every `joined`. */
@@ -334,7 +334,7 @@ export type JoinedViewProps = {
 	onChooseAvatar: (avatarId: AvatarId) => void;
 };
 
-/** Player phone once joined, without the socket: header, outage banner, `PlayerStage`, errors, Cheater flash. */
+/** Player phone once joined, without the socket: header, outage banner, `PlayerStage`, errors, Naughty flash. */
 export function JoinedView({
 	room,
 	me,
@@ -343,15 +343,20 @@ export function JoinedView({
 	status,
 	onReconnect,
 	error,
-	cheating,
+	naughty,
 	restore,
 	resync,
 	onSnapshot,
 	onChooseAvatar,
 }: JoinedViewProps) {
 	const col = "w-full max-w-[min(100%,70dvh)]";
+	// Gold/silver/bronze fills the whole phone after a Round or at the final; muted text turns ink to stay readable.
+	const medal = medalBackground(room, me);
 	return (
-		<main className="h-dvh overflow-hidden overscroll-none p-3 flex flex-col items-center gap-3 select-none">
+		<main
+			className={`h-dvh overflow-hidden overscroll-none p-3 flex flex-col items-center gap-3 select-none ${medal ?? ""}`}
+			style={medal ? ({ "--color-muted": "var(--color-ink)" } as CSSProperties) : undefined}
+		>
 			<header className={`${col} flex items-center gap-3`}>
 				{me && <Avatar id={me.avatarId} size={44} />}
 				<p className="font-bold text-2xl truncate flex-1">{me?.name ?? fallbackName}</p>
@@ -374,7 +379,7 @@ export function JoinedView({
 					{error}
 				</p>
 			)}
-			<CheaterOverlay names={cheating ? ["That's you!"] : []} big={false} />
+			<NaughtyOverlay names={naughty ? ["That's you!"] : []} big={false} />
 			<ConnectionOverlay status={status} onReconnect={onReconnect} variant="phone" />
 		</main>
 	);

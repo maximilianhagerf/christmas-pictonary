@@ -56,6 +56,6 @@ Then expose it, either:
 
 - `server/src/app.ts`: Bun.serve, static client + `/ws`. Topics: `room:<code>` (JSON to everyone), `screen:<code>` (snapshot frames to the Screen only).
 - `server/src/scheduler.ts`: Guess scheduler. Max one Jev call in flight per Player, latest pending snapshot wins, 4 s timeout then drop (no retry), 429/529 → room backs off 1 s, consecutive room failures reported to the engine (3 → outage).
-- `server/src/engine/`: pure room engine; `guess_result` / `guess_failure` events update the Player's guess (last good answer kept), cheater count and Jev stats.
+- `server/src/engine/`: pure room engine; `guess_result` / `guess_failure` events update the Player's guess (last good answer kept), naughty count and Jev stats.
 
 Branches (git-flow): `main` = production releases, `develop` = development.

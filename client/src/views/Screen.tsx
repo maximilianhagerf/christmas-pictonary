@@ -14,7 +14,7 @@ import {
 	RoundEndOverlay,
 	RoundTimer,
 	ScoreBoard,
-	useCheaterFlash,
+	useNaughtyFlash,
 } from "../components/Round";
 import { Button, GalleryIcon, InfoIcon, TopBand } from "../components/ui";
 import { wordLabel } from "../format";
@@ -44,7 +44,7 @@ function wordSize(label: string): string {
  *   the QR or the link copies the full join link); Players scattered with "I'm <name>!" speech bubbles, or Santa
  *   waiting while nobody has joined; **Start round** once a connected Player is there.
  * - round: Word centered on top, countdown top-right, every Player's live canvas filling the rest of the
- *   screen (no scrolling), outage band, cheater flashes; when the round ends: the winner on gold or "Santa wins" on red.
+ *   screen (no scrolling), outage band, naughty flashes; when the round ends: the winner on gold or "Santa wins" on red.
  * - results: one screen, no scrolling. Pine band (round, QR button (modal) so people can (re)join, New room); podium
  *   on the left; Leaderboard beside it with **Next round** in the bottom-right corner.
  * - final: final standings with Game wins, **Gallery** (every drawing of the Game by Round), **Play again**.
@@ -57,7 +57,7 @@ export function Screen() {
 	const [room, setRoom] = useState<Room | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const { snapshots, onBinary, clear } = useSnapshots();
-	const { flashing, flash } = useCheaterFlash();
+	const { flashing, flash } = useNaughtyFlash();
 	const roundNumber = useRef<number | null>(null);
 	const wins = useGameWins(room);
 
@@ -82,7 +82,7 @@ export function Screen() {
 				setRoom(msg.room);
 				setCode(msg.room.code);
 				setError(null);
-			} else if (msg.type === "cheater") {
+			} else if (msg.type === "naughty") {
 				flash(msg.playerId);
 			} else if (msg.type === "error") {
 				setError(msg.message);
@@ -159,7 +159,7 @@ export type ScreenViewProps = {
 	error: string | null;
 	/** Latest Snapshot object URL per playerId. */
 	snapshots: Record<string, string>;
-	/** Players whose Cheater flash is showing. */
+	/** Players whose Naughty flash is showing. */
 	flashing: ReadonlySet<string>;
 	wins: Record<string, number>;
 	onReconnect: () => void;
@@ -363,7 +363,7 @@ export function ScreenView({
 				<section className="bg-accent-2 text-paper flex flex-col items-center justify-center gap-[min(1.4vw,2vh)] px-[3vw] py-[min(1.5vw,2vh)] text-center min-h-0">
 					<p className="title text-[min(3.4vw,6vh)] leading-[1.05] max-w-none">
 						Christmas Pictionary
-						<span className="block text-[0.6em] text-accent">against Santa</span>
+						<span className="block text-[0.6em] text-ink">against Santa</span>
 					</p>
 					<h1 className="title text-[min(2.4vw,4.2vh)] max-w-none">Scan to join</h1>
 					{/* QR spans exactly the room code's width: the code sizes the column, the QR fills it. */}

@@ -2,8 +2,8 @@
  * Round UI pieces shared by the Screen and Player views:
  * - `useRoundTimer` / `RoundTimer`: seconds left in the round (frozen while the Judge outage pauses the timer).
  * - `CountdownOverlay`: the full-pine 3-2-1 Countdown before drawing starts.
- * - `useCheaterFlash`: short-lived set of playerIds to flash 🚫 CHEATER for.
- * - `OutageBanner`, `CheaterOverlay`, `FestiveScore`, `RoundEndOverlay` (gold field for a win, red field for Santa).
+ * - `useNaughtyFlash`: short-lived set of playerIds to flash 🚫 NAUGHTY for.
+ * - `OutageBanner`, `NaughtyOverlay`, `FestiveScore`, `RoundEndOverlay` (gold field for a win, red field for Santa).
  * - `ResultsView` (per-round podium), `ScoreBoard` (total scores, beside the podium between rounds) and
  *   `FinalStandings` (after the last round), sized for a projector. Both take optional Game wins per playerId.
  */
@@ -14,8 +14,8 @@ import { gameWinners } from "../gameWins";
 import { Avatar } from "./Avatar";
 import { WinsBadge } from "./HostPanels";
 
-/** How long a cheater flash stays up. */
-export const CHEATER_FLASH_MS = 2500;
+/** How long a naughty flash stays up. */
+export const NAUGHTY_FLASH_MS = 2500;
 
 /** Milliseconds left in a round: full during the Countdown, frozen at `pausedRemainingMs` during an outage, else `endsAt - now`. */
 export function remainingMs(round: Round, now: number): number {
@@ -54,8 +54,8 @@ export function RoundTimer({ round, className = "" }: { round: Round | null; cla
 	);
 }
 
-/** Ids currently flashing 🚫 CHEATER, plus `flash(id)` to trigger one (auto-clears after `CHEATER_FLASH_MS`). */
-export function useCheaterFlash(): { flashing: ReadonlySet<string>; flash: (playerId: string) => void } {
+/** Ids currently flashing 🚫 NAUGHTY, plus `flash(id)` to trigger one (auto-clears after `NAUGHTY_FLASH_MS`). */
+export function useNaughtyFlash(): { flashing: ReadonlySet<string>; flash: (playerId: string) => void } {
 	const [flashing, setFlashing] = useState<ReadonlySet<string>>(new Set());
 	const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
@@ -72,7 +72,7 @@ export function useCheaterFlash(): { flashing: ReadonlySet<string>; flash: (play
 					next.delete(playerId);
 					return next;
 				});
-			}, CHEATER_FLASH_MS),
+			}, NAUGHTY_FLASH_MS),
 		);
 	}, []);
 
@@ -120,13 +120,13 @@ export function CountdownOverlay({ round, big = true }: { round: Round; big?: bo
 	);
 }
 
-/** Full-screen red cheater flash. `names` lists who got caught (empty = hidden). */
-export function CheaterOverlay({ names, big = true }: { names: readonly string[]; big?: boolean }) {
+/** Full-screen red naughty flash. `names` lists who got caught (empty = hidden). */
+export function NaughtyOverlay({ names, big = true }: { names: readonly string[]; big?: boolean }) {
 	if (names.length === 0) return null;
 	return (
 		<div className="fixed inset-0 z-40 grid place-items-center bg-accent-2 pointer-events-none">
 			<div className="text-center text-paper px-6">
-				<p className={`caps ${big ? "text-[16vw]" : "text-5xl"}`}>Cheater.</p>
+				<p className={`caps ${big ? "text-[16vw]" : "text-5xl"}`}>Naughty.</p>
 				<p className={`font-medium ${big ? "text-[4vw]" : "text-xl"}`}>{names.join(", ")}</p>
 				<p className={big ? "text-[2vw]" : "text-base"}>No letters allowed. Draw it.</p>
 			</div>
@@ -200,7 +200,7 @@ export function RoundEndOverlay({
 
 /**
  * Per-round results for the Screen: the Word, then the podium (1st/2nd/3rd) with drawings, points and one compact
- * stats line each (peak probability, festive, cheater flashes). Fills its box without scrolling: drawings are sized
+ * stats line each (peak probability, festive, naughty flashes). Fills its box without scrolling: drawings are sized
  * from the viewport height as well as the width.
  */
 export function ResultsView({
@@ -215,7 +215,7 @@ export function ResultsView({
 	className?: string;
 }) {
 	const byId = new Map(players.map((p) => [p.id, p]));
-	const cheaters = Object.entries(result.cheaterCounts)
+	const naughtyOnes = Object.entries(result.naughtyCounts)
 		.filter(([, n]) => n > 0)
 		.sort((a, b) => b[1] - a[1]);
 	const order = { 1: "order-2", 2: "order-1", 3: "order-3" } as const;
@@ -239,7 +239,7 @@ export function ResultsView({
 					{result.placements.map((pl) => {
 						const p = byId.get(pl.playerId);
 						const src = snapshots[pl.playerId];
-						const cheats = result.cheaterCounts[pl.playerId] ?? 0;
+						const flags = result.naughtyCounts[pl.playerId] ?? 0;
 						return (
 							<li key={pl.playerId} className={`${order[pl.place]} ${width[pl.place]} flex flex-col gap-[0.5vw]`}>
 								<div className="relative w-full aspect-square bg-white border-2 border-ink overflow-hidden grid place-items-center">
@@ -261,7 +261,7 @@ export function ResultsView({
 								</div>
 								<p className="text-[min(1vw,1.9vh)] text-muted tabular-nums whitespace-nowrap overflow-hidden text-ellipsis">
 									Best {pct(pl.peakProbability)} · Festive {Math.round(result.festive[pl.playerId] ?? 0)}/{FESTIVE_MAX}
-									{cheats > 0 && <span className="text-accent-2"> · 🚫 {cheats}</span>}
+									{flags > 0 && <span className="text-accent-2"> · 🚫 {flags}</span>}
 								</p>
 							</li>
 						);
@@ -274,9 +274,9 @@ export function ResultsView({
 					)}
 				</ol>
 			)}
-			{cheaters.length > 0 && (
+			{naughtyOnes.length > 0 && (
 				<p className="text-[min(1.1vw,2vh)] bg-accent-2 text-paper px-[1.2vw] py-[0.3vw]">
-					Cheater flashes: {cheaters.map(([id, n]) => `${byId.get(id)?.name ?? "?"} ${n}`).join(", ")}
+					Naughty: {naughtyOnes.map(([id, n]) => `${byId.get(id)?.name ?? "?"} ${n}`).join(", ")}
 				</p>
 			)}
 		</div>

@@ -23,7 +23,7 @@ const room = {
 			connected: true,
 			waiting: false,
 			score: 0,
-			cheaterCount: 0,
+			naughtyCount: 0,
 			lastGuess: null,
 		},
 	],
@@ -84,13 +84,13 @@ describe("server messages", () => {
 			correctProbability: 0.7,
 			textProbability: 0.02,
 			festive: 3,
-			cheater: false,
+			textSeen: false,
 			at: 1,
 		};
 		expect(parseServerMessage(JSON.stringify({ type: "guess", playerId: "p1", guess })).ok).toBe(true);
 	});
 	test("rejects probability above 1 and unknown word", () => {
-		const base = { topWordId: "tree", correctProbability: 0.1, textProbability: 0, festive: 0, cheater: false, at: 1 };
+		const base = { topWordId: "tree", correctProbability: 0.1, textProbability: 0, festive: 0, textSeen: false, at: 1 };
 		expect(
 			parseServerMessage(JSON.stringify({ type: "guess", playerId: "p1", guess: { ...base, topProbability: 1.2 } })).ok,
 		).toBe(false);

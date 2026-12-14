@@ -13,7 +13,7 @@ export interface MockJevOptions {
 /**
  * Mock Jev: random but plausible answers, no network. Enabled with `JEV_MOCK=1`.
  * Picks a top word (the hint ~50% of the time), gives it 0.2–0.95 and spreads the rest
- * randomly; text is usually low with an occasional cheater spike.
+ * randomly; text is usually low with an occasional text spike.
  */
 export function createMockJev(opts: MockJevOptions = {}): JevClient {
 	const rand = opts.random ?? Math.random;

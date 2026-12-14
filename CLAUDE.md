@@ -27,7 +27,7 @@ Env (`.env`, git-ignored; see `.env.example`): `JEV_MOCK=1` (mock judge, no netw
 
 - JSON control messages = text frames, validated with `parseClientMessage` / `parseServerMessage` on both sides.
 - Snapshots = binary frames. Player → server: raw 512×512 JPEG. Server → Screen: `[1 byte len][playerId utf8][jpeg]` via `encodeSnapshotFrame` / `decodeSnapshotFrame`.
-- Server broadcasts full `room_state` on every change; clients read guesses from `player.lastGuess`. `cheater` is an event for the flash (`guess` event still sent, clients ignore it).
+- Server broadcasts full `room_state` on every change; clients read guesses from `player.lastGuess`. `naughty` is an event for the flash (`guess` event still sent, clients ignore it).
 - Jev called only from the server. API key never reaches the browser.
 - Contract changes go through the server lane. Client lane needing a change: smallest possible edit, call it out in the commit message.
 

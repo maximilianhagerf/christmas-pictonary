@@ -15,10 +15,10 @@ A TypeSafe key arrived after the hackathon, and production now sets `JUDGE=jev-d
 
 ## Consequences
 
-- We switched without running the sketch test. The win bar (0.5) and text bar (0.75) in `shared/src/rules.ts` were tuned on Gemini; probabilities are not comparable between models, so re-tune them first if rounds feel too easy, too hard, or too trigger-happy on cheating.
+- We switched without running the sketch test. The win bar (0.5) and text bar (0.75) in `shared/src/rules.ts` were tuned on Gemini; probabilities are not comparable between models, so re-tune them first if rounds feel too easy, too hard, or too trigger-happy on text.
 - OpenRouter runs every image request to Jev in long-context mode (slower, less accurate per their docs). If calls exceed the 4 s scheduler timeout, the outage banner appears: switch to `JUDGE=gemini`.
 - Via OpenRouter the model is pinned (`typesafe/jev-1.14`), not `~typesafe/jev-latest`, so a silent model update can't change scoring mid-event. Direct from TypeSafe it is not (see the update above).
 
 ## Considered options
 
-- Pick a judge per call and fall back to Gemini when Jev fails: rejected, because two uncalibrated judges in one round make winning and cheating inconsistent.
+- Pick a judge per call and fall back to Gemini when Jev fails: rejected, because two uncalibrated judges in one round make winning and naughty flags inconsistent.

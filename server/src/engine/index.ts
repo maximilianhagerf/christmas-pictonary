@@ -13,12 +13,12 @@
 import {
 	type AvatarId,
 	AvatarIdSchema,
-	CHEATER_STREAK,
 	COUNTDOWN_MS,
 	type ErrorCode,
 	type JudgeKind,
 	MAX_PLAYERS,
 	NAME_MAX,
+	NAUGHTY_STREAK,
 	OUTAGE_FAILURES,
 	type PeakMoment,
 	PLACE_POINTS,
@@ -71,7 +71,7 @@ export type RoomEntry = {
 	festive: Record<string, number>;
 	/** Epoch ms the current round ended; results show ROUND_END_MS later. */
 	endedAt: number | null;
-	/** Consecutive "text seen" judgements per playerId this round (cheater flash at CHEATER_STREAK). */
+	/** Consecutive "text seen" judgements per playerId this round (naughty flash at NAUGHTY_STREAK). */
 	textStreak: Record<string, number>;
 };
 
@@ -329,7 +329,7 @@ function join(ctx: Ctx, ev: Extract<EngineEvent, { type: "join" }>) {
 		// Late joiner: watches until the next round starts. Joining during the Countdown still draws this Round.
 		waiting: entry.room.phase === "round" && entry.room.round?.status !== "countdown",
 		score: 0,
-		cheaterCount: 0,
+		naughtyCount: 0,
 		lastGuess: null,
 	};
 	entry.room.players.push(player);
@@ -437,7 +437,7 @@ function median(xs: number[]): number | null {
 
 /**
  * Store a Player's newest Jev answer and broadcast it. A "text seen" answer (≥ TEXT_THRESHOLD) never counts and
- * never replaces the last good guess; from the CHEATER_STREAK-th in a row on, each bumps the cheater count and emits `cheater`,
+ * never replaces the last good guess; from the NAUGHTY_STREAK-th in a row on, each bumps the naughty count and emits `naughty`,
  * so a first stroke that merely looks like a letter is ignored quietly. An answer for an earlier round
  * (`ev.round` ≠ current) only updates stats. A counting answer can win the round.
  */
@@ -465,30 +465,30 @@ function guessResult(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_result" }
 	if (ev.round !== undefined && ev.round !== round?.number) return ctx.broadcast(entry); // stale answer
 
 	const top = topWord(j.probabilities);
-	const cheater = j.textProbability >= TEXT_THRESHOLD;
+	const textSeen = j.textProbability >= TEXT_THRESHOLD;
 	const guess = {
 		topWordId: top.wordId,
 		topProbability: top.probability,
 		correctProbability: round ? clamp01(j.probabilities[round.wordId] ?? 0) : 0,
 		textProbability: clamp01(j.textProbability),
 		festive: j.festive,
-		cheater,
+		textSeen,
 		at: ctx.now,
 	};
 	const counts = round?.status === "drawing" && !player.waiting;
-	if (cheater) {
+	if (textSeen) {
 		const streak = (entry.textStreak[player.id] ?? 0) + 1;
 		entry.textStreak[player.id] = streak;
-		if (streak >= CHEATER_STREAK) {
-			player.cheaterCount++;
-			ctx.out.push({ to: { room: room.code }, message: { type: "cheater", playerId: player.id } });
+		if (streak >= NAUGHTY_STREAK) {
+			player.naughtyCount++;
+			ctx.out.push({ to: { room: room.code }, message: { type: "naughty", playerId: player.id } });
 		}
 	} else {
 		entry.textStreak[player.id] = 0;
 		player.lastGuess = guess;
 	}
 	ctx.out.push({ to: { room: room.code }, message: { type: "guess", playerId: player.id, guess } });
-	if (counts && round && !cheater) {
+	if (counts && round && !textSeen) {
 		entry.festive[player.id] = j.festive;
 		if (guess.correctProbability > (round.peaks[player.id] ?? 0)) {
 			round.peaks[player.id] = guess.correctProbability;
@@ -585,7 +585,7 @@ function pickWord(ctx: Ctx, entry: RoomEntry): WordId {
 
 /**
  * Host starts the next round: random unused Word, Countdown, then a fresh 60 s timer, late joiners become drawers,
- * per-round guesses / cheater counts reset. Allowed from lobby or results while rounds remain.
+ * per-round guesses / naughty counts reset. Allowed from lobby or results while rounds remain.
  */
 function startRound(ctx: Ctx, connId: string) {
 	const code = ctx.state.connRooms[connId];
@@ -605,7 +605,7 @@ function startRound(ctx: Ctx, connId: string) {
 	for (const p of entry.room.players) {
 		p.waiting = false;
 		p.lastGuess = null;
-		p.cheaterCount = 0;
+		p.naughtyCount = 0;
 	}
 	entry.room.stats.round = noSpend();
 	entry.room.phase = "round";
@@ -651,7 +651,7 @@ function playAgain(ctx: Ctx, connId: string) {
 		p.score = 0;
 		p.waiting = false;
 		p.lastGuess = null;
-		p.cheaterCount = 0;
+		p.naughtyCount = 0;
 	}
 	ctx.broadcast(entry);
 }
@@ -686,6 +686,6 @@ function endRound(ctx: Ctx, entry: RoomEntry, winnerId: string | null) {
 		jevWins: winnerId === null,
 		placements,
 		festive: { ...entry.festive },
-		cheaterCounts: Object.fromEntries(room.players.map((p) => [p.id, p.cheaterCount])),
+		naughtyCounts: Object.fromEntries(room.players.map((p) => [p.id, p.naughtyCount])),
 	};
 }

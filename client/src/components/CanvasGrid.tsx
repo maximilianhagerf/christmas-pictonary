@@ -83,7 +83,7 @@ export function CanvasGrid({
 }: {
 	players: readonly Player[];
 	snapshots: Record<string, string>;
-	/** Players currently flashing the cheater flash (red tile). */
+	/** Players currently flashing the naughty flash (red tile). */
 	flashing?: ReadonlySet<string>;
 }) {
 	const [ref, box] = useBoxSize<HTMLDivElement>();
@@ -97,7 +97,7 @@ export function CanvasGrid({
 					style={{ gridTemplateColumns: `repeat(${cols}, ${size}px)`, gap }}
 				>
 					{players.map((p) => (
-						<Tile key={p.id} player={p} src={snapshots[p.id]} size={size} cheat={flashing?.has(p.id) ?? false} />
+						<Tile key={p.id} player={p} src={snapshots[p.id]} size={size} naughty={flashing?.has(p.id) ?? false} />
 					))}
 				</ul>
 			)}
@@ -107,9 +107,9 @@ export function CanvasGrid({
 
 /**
  * One square drawing tile: white paper, ink border (flat, no shadow: tiles are not tappable), a strip in the
- * Player's avatar colour with avatar, name and Santa's guess (ink text on gold, paper on pine or red). Offline Players fade; a cheater flash turns the tile red.
+ * Player's avatar colour with avatar, name and Santa's guess (ink text on gold, paper on pine or red). Offline Players fade; a naughty flash turns the tile red.
  */
-function Tile({ player: p, src, size, cheat }: { player: Player; src?: string; size: number; cheat: boolean }) {
+function Tile({ player: p, src, size, naughty }: { player: Player; src?: string; size: number; naughty: boolean }) {
 	const font = Math.max(12, Math.round(size * 0.045));
 	const color = (AVATARS.find((a) => a.id === p.avatarId) ?? AVATARS[0]).color;
 	const onGold = color === AVATARS[1].color;
@@ -125,19 +125,19 @@ function Tile({ player: p, src, size, cheat }: { player: Player; src?: string; s
 					No drawing yet
 				</span>
 			)}
-			{cheat && (
+			{naughty && (
 				<span
 					className="caps absolute inset-0 grid place-items-center bg-accent-2/85 text-paper"
 					style={{ fontSize: font * 2.6 }}
 				>
-					Cheater
+					Naughty
 				</span>
 			)}
 			<div
 				className={`absolute inset-x-0 bottom-0 flex items-center gap-[0.5em] border-t-2 border-ink px-[0.6em] py-[0.35em] ${onGold ? "text-ink" : "text-paper"}`}
 				style={{ fontSize: font, background: color }}
 			>
-				<Avatar id={p.avatarId} size={Math.round(font * 1.8)} />
+				<Avatar id={p.avatarId} size={Math.round(font * 1.8)} rim={false} />
 				<span className="font-bold truncate shrink-0 max-w-[40%]">{p.name}</span>
 				<GuessLabel guess={p.lastGuess} className="truncate ml-auto" />
 			</div>

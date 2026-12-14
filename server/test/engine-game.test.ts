@@ -117,7 +117,7 @@ test("play_again: same Room and Players, scores and stats reset, back to lobby a
 	expect(room?.players.map((p) => [p.id, p.name, p.avatarId, p.connected])).toEqual(
 		before?.players.map((p) => [p.id, p.name, p.avatarId, p.connected]) ?? [],
 	);
-	for (const p of room?.players ?? []) expect(p).toMatchObject({ score: 0, cheaterCount: 0, lastGuess: null });
+	for (const p of room?.players ?? []) expect(p).toMatchObject({ score: 0, naughtyCount: 0, lastGuess: null });
 });
 
 /** Play one whole Game in `g`'s Room (then Play again if `again`); returns its Words in order. */

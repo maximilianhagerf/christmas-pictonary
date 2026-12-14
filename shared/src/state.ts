@@ -23,7 +23,7 @@ export const GuessSchema = type({
 	textProbability: "0 <= number <= 1",
 	festive: `0 <= number.integer <= ${FESTIVE_MAX}` as const,
 	/** Text detected (≥ TEXT_THRESHOLD): guess did not count. */
-	cheater: "boolean",
+	textSeen: "boolean",
 	/** Epoch ms. */
 	at: "number",
 });
@@ -38,8 +38,8 @@ export const PlayerSchema = type({
 	waiting: "boolean",
 	/** Total points this game. */
 	score: "number",
-	/** Cheater flashes this round. */
-	cheaterCount: "number",
+	/** Naughty flashes this round. */
+	naughtyCount: "number",
 	/** Latest good Jev answer this round (kept on failure). */
 	lastGuess: GuessSchema.or("null"),
 });
@@ -80,7 +80,7 @@ export const RoundResultSchema = type({
 	placements: PlacementSchema.array(),
 	/** Last festiveness score per playerId (display only). */
 	festive: "Record<string, number>",
-	cheaterCounts: "Record<string, number>",
+	naughtyCounts: "Record<string, number>",
 });
 export type RoundResult = typeof RoundResultSchema.infer;
 

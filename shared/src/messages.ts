@@ -50,8 +50,8 @@ export const ServerMessageSchema = type.or(
 	{ type: "'room_state'", room: RoomSchema },
 	/** A Player's newest Jev judgement (also reflected in `room_state`). */
 	{ type: "'guess'", playerId: "string", guess: GuessSchema },
-	/** Text detected in a Player's drawing: show the cheater flash. */
-	{ type: "'cheater'", playerId: "string" },
+	/** Text detected in a Player's drawing: show the naughty flash. */
+	{ type: "'naughty'", playerId: "string" },
 	{ type: "'error'", code: ErrorCodeSchema, message: "string" },
 	/** Heartbeat answer to `ping`. */
 	{ type: "'pong'" },

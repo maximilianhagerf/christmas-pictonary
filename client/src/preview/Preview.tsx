@@ -24,7 +24,7 @@ const FRAMES: readonly FrameDef[] = [
 	{ id: "s-round", label: "Round", device: "screen" },
 	{ id: "s-round-last10", label: "Round, last 10 s", device: "screen" },
 	{ id: "s-round-outage", label: "Round, Judge outage", device: "screen" },
-	{ id: "s-round-cheater", label: "Cheater flash", device: "screen" },
+	{ id: "s-round-naughty", label: "Naughty flash", device: "screen" },
 	{ id: "s-round-won", label: "Round won", device: "screen" },
 	{ id: "s-round-santa", label: "Santa wins the round", device: "screen" },
 	{ id: "s-results", label: "Results", device: "screen" },
@@ -40,7 +40,7 @@ const FRAMES: readonly FrameDef[] = [
 	{ id: "p-lobby", label: "Lobby", device: "phone" },
 	{ id: "p-round-countdown", label: "Countdown", device: "phone" },
 	{ id: "p-round", label: "Drawing", device: "phone" },
-	{ id: "p-round-cheater", label: "Cheater flash", device: "phone" },
+	{ id: "p-round-naughty", label: "Naughty flash", device: "phone" },
 	{ id: "p-round-won", label: "Round won", device: "phone" },
 	{ id: "p-round-santa", label: "Santa wins the round", device: "phone" },
 	{ id: "p-watching", label: "Late joiner", device: "phone" },
@@ -147,13 +147,13 @@ const ROUND_KIND: Record<string, RoundKind> = {
 	"s-round-countdown": "countdown",
 	"p-round-countdown": "countdown",
 	"s-round": "drawing",
-	"s-round-cheater": "drawing",
+	"s-round-naughty": "drawing",
 	"s-round-last10": "last10",
 	"s-round-outage": "outage",
 	"s-round-won": "won",
 	"s-round-santa": "santa",
 	"p-round": "drawing",
-	"p-round-cheater": "drawing",
+	"p-round-naughty": "drawing",
 	"p-round-won": "won",
 	"p-round-santa": "santa",
 	"p-watching": "drawing",
@@ -188,7 +188,7 @@ export function PreviewFrame() {
 	useEffect(() => {
 		void doodles(room.players).then(setSnapshots);
 	}, [room]);
-	const cheating = id.endsWith("cheater");
+	const naughty = id.endsWith("naughty");
 	const status = id.endsWith("offline") ? "closed" : "open";
 
 	if (id === "landing") return <Landing />;
@@ -200,7 +200,7 @@ export function PreviewFrame() {
 				status={status}
 				error={null}
 				snapshots={snapshots}
-				flashing={new Set(cheating && room.players[1] ? [room.players[1].id] : [])}
+				flashing={new Set(naughty && room.players[1] ? [room.players[1].id] : [])}
 				wins={makeWins(room.players, opts)}
 				onReconnect={noop}
 				onStartRound={noop}
@@ -244,7 +244,7 @@ export function PreviewFrame() {
 			status={status}
 			onReconnect={noop}
 			error={null}
-			cheating={cheating}
+			naughty={naughty}
 			restore={null}
 			resync={0}
 			onSnapshot={noop}

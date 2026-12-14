@@ -25,7 +25,11 @@ export function Landing() {
 						<img src="/art/laptop-tree.webp" alt="" className="float w-full h-[min(52vh,440px)] object-contain" />
 					</div>
 					<div className="flex flex-col items-center gap-6 text-center">
-						<img src="/art/phone-landing.webp" alt="" className="lg:hidden w-full h-[min(30vh,240px)] object-contain" />
+						<img
+							src="/art/phone-landing.webp"
+							alt=""
+							className="float lg:hidden w-full h-[min(30vh,240px)] object-contain"
+						/>
 						<h1 className="title text-6xl sm:text-7xl lg:text-8xl max-w-none">
 							Christmas Pictionary
 							<span className="block mt-2 text-3xl sm:text-4xl lg:text-5xl text-accent">against Santa</span>

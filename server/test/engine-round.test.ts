@@ -77,15 +77,15 @@ test(`win at top-1 + ≥${WIN_PROBABILITY}; no win just below or when not top-1`
 	expect(g.room()?.players.map((p) => p.score)).toEqual([1, 2, 3]);
 });
 
-test("cheater guesses never win, are counted and broadcast", () => {
+test("text-seen guesses never win; naughty ones are counted and broadcast", () => {
 	const g = game(1);
 	g.start();
 	let r = g.guess("p1", judgement(g.word(), 0.99, { text: 0.9 }));
-	expect(r.out.map((o) => o.message.type)).not.toContain("cheater");
+	expect(r.out.map((o) => o.message.type)).not.toContain("naughty");
 	r = g.guess("p1", judgement(g.word(), 0.99, { text: 0.9 }));
-	expect(r.out.map((o) => o.message.type)).toContain("cheater");
+	expect(r.out.map((o) => o.message.type)).toContain("naughty");
 	expect(g.room()?.round?.status).toBe("drawing");
-	expect(g.room()?.players[0]?.cheaterCount).toBe(1);
+	expect(g.room()?.players[0]?.naughtyCount).toBe(1);
 	expect(g.room()?.round?.peaks.p1).toBeUndefined();
 });
 

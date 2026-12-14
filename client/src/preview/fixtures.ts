@@ -74,7 +74,7 @@ function guess(i: number, now: number): Guess {
 		correctProbability: right ? 0.4 + r() * 0.3 : r() * 0.3,
 		textProbability: 0,
 		festive: Math.floor(r() * 5),
-		cheater: false,
+		textSeen: false,
 		at: now,
 	};
 }
@@ -89,7 +89,7 @@ export function makePlayers(opts: FixtureOptions, now: number): Player[] {
 		connected: !(opts.disconnected && i % 3 === 2),
 		waiting: opts.lateJoiner && i === n - 1,
 		score: Math.max(0, 12 - i * 2 + (i % 2)),
-		cheaterCount: 0,
+		naughtyCount: 0,
 		lastGuess: guess(i, now),
 	})) as Player[];
 }
@@ -118,7 +118,7 @@ function result(players: readonly Player[], santa: boolean): RoundResult {
 			peakProbability: 0.92 - i * 0.15,
 		})),
 		festive: Object.fromEntries(players.map((p, i) => [p.id, i % 5])),
-		cheaterCounts: {},
+		naughtyCounts: {},
 	};
 }
 

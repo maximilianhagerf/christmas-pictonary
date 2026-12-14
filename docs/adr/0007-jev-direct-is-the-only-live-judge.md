@@ -1,6 +1,6 @@
 # Jev direct from TypeSafe is the only live judge, with no backup
 
-Supersedes ADR-0002. Production judges every Snapshot with Jev straight from TypeSafe (`JUDGE=jev-direct`, `TYPESAFE_API_KEY` set in Dokploy, ADR-0001). There is no backup judge configured: no OpenRouter key in production, so no Gemini fallback. We stick with Jev because a second, uncalibrated judge would make winning and cheating feel different from one party to the next, and the win and text bars are tuned for Jev alone.
+Supersedes ADR-0002. Production judges every Snapshot with Jev straight from TypeSafe (`JUDGE=jev-direct`, `TYPESAFE_API_KEY` set in Dokploy, ADR-0001). There is no backup judge configured: no OpenRouter key in production, so no Gemini fallback. We stick with Jev because a second, uncalibrated judge would make winning and naughty flags feel different from one party to the next, and the win and text bars are tuned for Jev alone.
 
 ## Consequences
 

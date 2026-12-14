@@ -46,18 +46,27 @@ function ClearButton({ onClear, disabled }: { onClear: () => void; disabled: boo
 	);
 }
 
-/** Medal colours for 1st, 2nd and 3rd: gold, silver, bronze. */
+/** Medal colours for 1st, 2nd and 3rd: gold, silver, bronze. Shown as the whole phone's background. */
 const MEDAL: Record<number, string> = { 1: "bg-accent", 2: "bg-[#cfd3d8]", 3: "bg-[#d08a4e]" };
 
-/** Big place ("1st", "12th"): on a gold, silver or bronze medal for the top three, plain below. */
+/**
+ * Medal background class for my phone right after a Round (my podium place) or at the final (my Game rank; ties
+ * share a place), else null: 4th and below, no podium, or any other phase keep the normal background.
+ */
+export function medalBackground(room: Room | null, me: Player | undefined): string | null {
+	if (!room || !me) return null;
+	if (room.phase === "results") {
+		const place = room.lastResult?.placements.find((pl) => pl.playerId === me.id)?.place;
+		return place ? (MEDAL[place] ?? null) : null;
+	}
+	if (room.phase === "final") return MEDAL[1 + room.players.filter((p) => p.score > me.score).length] ?? null;
+	return null;
+}
+
+/** Big place ("1st", "12th"). The medal colour is the page background (see `medalBackground`), not drawn here. */
 function Place({ n }: { n: number }) {
-	const medal = MEDAL[n];
-	if (!medal) return <p className="caps text-8xl tabular-nums">{ordinal(n)}</p>;
 	return (
-		<p
-			className={`caps text-7xl tabular-nums text-ink ${medal} border-2 border-ink rounded-full size-44 grid place-items-center`}
-			title={["", "Gold", "Silver", "Bronze"][n]}
-		>
+		<p className="caps text-8xl tabular-nums" title={["", "Gold", "Silver", "Bronze"][n]}>
 			{ordinal(n)}
 		</p>
 	);
@@ -177,8 +186,8 @@ export function PlayerStage({
 				) : (
 					<p className="title text-5xl">{r.jevWins ? "Santa wins." : "No podium this time."}</p>
 				)}
-				{(r.cheaterCounts[me?.id ?? ""] ?? 0) > 0 && (
-					<p className="text-accent-2 font-semibold">Caught writing {r.cheaterCounts[me?.id ?? ""]} times</p>
+				{(r.naughtyCounts[me?.id ?? ""] ?? 0) > 0 && (
+					<p className="text-accent-2 font-semibold">On the naughty list {r.naughtyCounts[me?.id ?? ""]} times</p>
 				)}
 				<p className="text-sm text-muted mt-4">Waiting for the next round…</p>
 			</Card>

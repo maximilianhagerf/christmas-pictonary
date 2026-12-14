@@ -12,8 +12,8 @@ export const WIN_PROBABILITY = 0.7;
  * (no win, no peak, last good guess kept). Kept high: early strokes often look a bit like letters.
  */
 export const TEXT_THRESHOLD = 0.75;
-/** Consecutive "text seen" judgements for one Player before the 🚫 CHEATER flash fires and is counted. */
-export const CHEATER_STREAK = 2;
+/** Consecutive "text seen" judgements for one Player before the 🚫 NAUGHTY flash fires and is counted. */
+export const NAUGHTY_STREAK = 2;
 /** Points for 1st, 2nd, 3rd. */
 export const PLACE_POINTS = [3, 2, 1] as const;
 export const NAME_MAX = 12;

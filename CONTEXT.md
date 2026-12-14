@@ -72,9 +72,9 @@ The Judge's answer for one Snapshot: top Word, its probability and the correct W
 **Text seen**:
 A Guess whose text probability is at or above the threshold; it never counts.
 
-**Cheater flash**:
-The public 🚫 CHEATER moment, shown from the second text-seen Guess in a row.
-_Avoid_: using "cheater" for a single text-seen Guess
+**Naughty flash**:
+The public 🚫 NAUGHTY moment, shown from the second text-seen Guess in a row.
+_Avoid_: cheater, cheating (Players are never called cheaters); using "naughty" for a single text-seen Guess
 
 **Leaderboard**:
 Total scores, shown beside the podium on the Screen between Rounds only. Players see it titled "Santa's List", drawn as a scroll.

@@ -1,7 +1,7 @@
 /* Hallmark · shape: app screen · genre: editorial · theme: Carnival (deal 2/3, seed christmas-party-drawing-game-1c10·6586721f·2026-12-12·r0) · redesign: full
- * nav: kept (top bar per screen, no sidebar) · signature: the live grid of drawings, each tile pinned up on a hard ink shadow · states: connecting, reconnecting, empty lobby, outage, cheater, round end, results, final · carnival: cold-snap
+ * nav: kept (top bar per screen, no sidebar) · signature: the live grid of drawings, each tile pinned up on a hard ink shadow · states: connecting, reconnecting, empty lobby, outage, naughty, round end, results, final · carnival: cold-snap
  * axes: light/display-heavy/chromatic-yellow · posture: full-palette · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: P, a party game wants loud; took the poster capitals and the two competing fields (mustard for winning, oxblood for Jev and cheaters) instead of soft festive colour */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V4 · weakest: P, a party game wants loud; took the poster capitals and the two competing fields (mustard for winning, oxblood for Jev and naughty Players) instead of soft festive colour */
 /* Hallmark · answered 30a: avatars are the Player's chosen identity from the Contract (emoji on its own gradient), content not an icon; every other emoji is gone */
 /* Hallmark · answered 48: avatar gradients come from the Contract's avatar data as inline styles, not page colour */
 /* Hallmark · waive 39b · Screen controls sized in vw, phone controls 56px and up · a projector read across a room and thumbs at a party need bigger targets than app UI */
@@ -12,7 +12,7 @@
  * - Shadow means tappable: only buttons (.btn) carry the hard ink shadow; every clickable is a .btn. Panels, tiles,
  *   canvas and QR are flat with an ink border. No coloured rules or divider lines; rows separate by spacing.
  * - Pine green top band with the snow pattern and the garland (.band + .garland); snow-white ground; gold primary;
- *   Christmas red only as a solid field with meaning (Santa wins, cheater, errors, last 10 s).
+ *   Christmas red only as a solid field with meaning (Santa wins, naughty, errors, last 10 s).
  * - Type: Mountains of Christmas for titles and the Word (.title, h1-h3), Emilys Candy for buttons, timer, scores
  *   and labels (.caps), Nunito for running text and names.
  * - Button faces float gently (translate/rotate, so the hover/press transform still composes); the shadow stays put. */
