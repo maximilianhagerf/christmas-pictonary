@@ -334,6 +334,10 @@
 			translate: calc(var(--garland-tile) * -1) 0;
 		}
 	}
+	/* A garland sliding the other way, to the right (the Landing's bottom edge). */
+	.garland-reverse::before {
+		animation-direction: reverse;
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.garland::before {
 			animation: none;
