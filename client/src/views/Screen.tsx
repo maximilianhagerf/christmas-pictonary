@@ -1,5 +1,6 @@
 import { MAX_PLAYERS, type Room } from "@xmas/shared";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { copyText } from "../clipboard";
 import { CanvasGrid, useSnapshots } from "../components/CanvasGrid";
 import { ConnectionOverlay, clearSession, readSession, saveSession } from "../components/Connection";
 import { GalleryModal, NewRoomModal, SpendModal } from "../components/HostPanels";
@@ -22,6 +23,9 @@ import { useGameWins } from "../gameWins";
 import { shareOrigin } from "../origin";
 import { type SocketStatus, useGameSocket } from "../ws";
 
+/** How long "Link copied" replaces the join link line. */
+const COPIED_MS = 2000;
+
 /** localStorage key holding the host session (`{ code, token }`) for later reconnect. */
 export const SCREEN_SESSION_KEY = "xmas.screen";
 
@@ -36,8 +40,9 @@ function wordSize(label: string): string {
  * modal) starts a fresh Room and drops every Player; **Play again** (final) starts the next Game in this Room with
  * the same Players.
  * Large type throughout so it reads from the back of the room. Phases:
- * - lobby: pine band on top; gold half with the QR (`/join/<CODE>`) and the code set huge; Players scattered with
- *   "I'm <name>!" speech bubbles; **Start round**.
+ * - lobby: pine band on top, title centered; red half with the QR (`/join/<CODE>`) and the code set huge (clicking
+ *   the QR or the link copies the full join link); Players scattered with "I'm <name>!" speech bubbles, or Santa
+ *   waiting while nobody has joined; **Start round** once a connected Player is there.
  * - round: Word centered on top, countdown top-right, every Player's live canvas filling the rest of the
  *   screen (no scrolling), outage band, cheater flashes; when the round ends: the winner on gold or "Santa wins" on red.
  * - results: one screen, no scrolling. Pine band (round, QR button (modal) so people can (re)join, New room); podium
@@ -184,6 +189,13 @@ export function ScreenView({
 	const [panel, setPanel] = useState<ScreenPanel | null>(initialPanel);
 	const closePanel = useCallback(() => setPanel(null), []);
 	const qrOpen = panel === "qr";
+	/** "Link copied" shows for a moment after the lobby QR or link is clicked. */
+	const [copied, setCopied] = useState(false);
+	useEffect(() => {
+		if (!copied) return;
+		const t = setTimeout(() => setCopied(false), COPIED_MS);
+		return () => clearTimeout(t);
+	}, [copied]);
 
 	// QR modal is for between Rounds only; spend / gallery panels for between Rounds and the end.
 	useEffect(() => {
@@ -331,10 +343,17 @@ export function ScreenView({
 	}
 
 	const canStart = status === "open" && players.some((p) => p.connected);
+	const fullJoinUrl = code ? `${origin}/join/${code}` : null;
+	/** Host convenience: the QR and the link copy the full join link (code included) for a chat invite. Flat on purpose. */
+	const copyJoin = async () => {
+		if (fullJoinUrl && (await copyText(fullJoinUrl))) setCopied(true);
+	};
+	const copyable =
+		"cursor-pointer transition-transform hover:-translate-y-[0.15vw] focus-visible:outline-[0.2vw] focus-visible:outline-offset-[0.4vw] focus-visible:outline-paper";
 	return (
 		<main className="h-dvh overflow-hidden flex flex-col">
-			<TopBand className="flex items-center gap-[2vw] px-[2vw] py-[1.2vw]">
-				<p className="title text-[2.6vw] flex-1">
+			<TopBand className="flex items-center justify-center px-[2vw] py-[1.2vw]">
+				<p className="title text-[2.6vw] text-center max-w-none">
 					Christmas Pictionary {/* Red on pine is too dark to read alone: a thin white outline carries it. */}
 					<span className="text-accent-2 [-webkit-text-stroke:0.06em_var(--color-surface)] [paint-order:stroke_fill]">
 						against Santa
@@ -348,13 +367,36 @@ export function ScreenView({
 					<h1 className="title text-[min(3.6vw,6.5vh)] max-w-none">Scan to join</h1>
 					{/* QR spans exactly the room code's width: the code sizes the column, the QR fills it. */}
 					<div className="grid w-max gap-[min(1.6vw,2.2vh)] justify-items-center">
-						{code && (
+						{fullJoinUrl && (
 							<div className="w-full [contain:inline-size]">
-								<JoinQr url={`${origin}/join/${code}`} color="#ffffff" className="float w-full h-auto aspect-square" />
+								<button
+									type="button"
+									onClick={copyJoin}
+									title="Click to copy the join link"
+									className={`block w-full ${copyable}`}
+								>
+									<JoinQr url={fullJoinUrl} color="#ffffff" className="float w-full h-auto aspect-square" />
+								</button>
 							</div>
 						)}
-						<p className="text-[min(1.1vw,2vh)] whitespace-nowrap">
-							Or open <strong className="font-semibold">{joinUrl}</strong> and type
+						<p className="text-[min(1.1vw,2vh)] whitespace-nowrap" aria-live="polite">
+							{copied ? (
+								<strong className="font-semibold">Link copied ✓</strong>
+							) : (
+								<>
+									Or open{" "}
+									<button
+										type="button"
+										onClick={copyJoin}
+										disabled={!fullJoinUrl}
+										title="Click to copy the join link"
+										className={`font-semibold ${copyable}`}
+									>
+										{joinUrl}
+									</button>{" "}
+									and type
+								</>
+							)}
 						</p>
 						<p className="caps text-[min(10vw,14vh)] tracking-[0.06em] leading-[0.85]">
 							{(code ?? "····").split("").map((ch, i) => (
@@ -367,27 +409,33 @@ export function ScreenView({
 					</div>
 				</section>
 
+				{/* Only what someone can act on: no heading or count; Start round once a connected Player is there. */}
 				<section className="flex flex-col items-center gap-[min(2vw,3vh)] px-[3vw] pt-[calc(var(--garland-h)/2+min(2.5vw,3.5vh))] pb-[min(2.5vw,3.5vh)] min-h-0">
 					{error && (
 						<p className="w-full text-[1.6vw] font-semibold bg-accent-2 text-paper px-[1.5vw] py-[0.6vw]">{error}</p>
 					)}
-					<div className="w-full flex items-baseline justify-between">
-						<h2 className="title text-[min(3.6vw,6.5vh)] max-w-none">Players</h2>
-						<p className="caps text-[min(2.8vw,5vh)] tabular-nums">
-							{players.length} of {MAX_PLAYERS}
-						</p>
-					</div>
 					{players.length === 0 ? (
 						<div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-[min(1.5vw,2vh)]">
 							<img src="/art/santa-judge.webp" alt="" className="h-[min(18vw,32vh)] w-auto" />
-							<p className="text-[min(2vw,3.4vh)] text-muted">Waiting for players to join…</p>
+							<p className="text-[min(2vw,3.4vh)] text-muted">
+								Waiting for players to join
+								<span className="waiting-dots" aria-hidden="true">
+									<span>.</span>
+									<span>.</span>
+									<span>.</span>
+								</span>
+							</p>
 						</div>
 					) : (
 						<LobbyCrowd players={players} wins={wins} />
 					)}
-					<Button variant="primary" size="lg" onClick={startRound} disabled={!canStart}>
-						Start round
-					</Button>
+					{canStart && (
+						<div className="pop-in">
+							<Button variant="primary" size="lg" onClick={startRound}>
+								Start round
+							</Button>
+						</div>
+					)}
 				</section>
 			</div>
 			{overlay}
