@@ -20,6 +20,7 @@ const FRAMES: readonly FrameDef[] = [
 	{ id: "landing", label: "Landing", device: "screen" },
 	{ id: "s-lobby", label: "Lobby", device: "screen" },
 	{ id: "s-lobby-offline", label: "Lobby, connection lost", device: "screen" },
+	{ id: "s-round-countdown", label: "Countdown", device: "screen" },
 	{ id: "s-round", label: "Round", device: "screen" },
 	{ id: "s-round-last10", label: "Round, last 10 s", device: "screen" },
 	{ id: "s-round-outage", label: "Round, Judge outage", device: "screen" },
@@ -37,6 +38,7 @@ const FRAMES: readonly FrameDef[] = [
 	{ id: "p-code", label: "Room code", device: "phone" },
 	{ id: "p-name", label: "Name + Avatar", device: "phone" },
 	{ id: "p-lobby", label: "Lobby", device: "phone" },
+	{ id: "p-round-countdown", label: "Countdown", device: "phone" },
 	{ id: "p-round", label: "Drawing", device: "phone" },
 	{ id: "p-round-cheater", label: "Cheater flash", device: "phone" },
 	{ id: "p-round-won", label: "Round won", device: "phone" },
@@ -142,6 +144,8 @@ function Frame({ def, q }: { def: FrameDef; q: string }) {
 }
 
 const ROUND_KIND: Record<string, RoundKind> = {
+	"s-round-countdown": "countdown",
+	"p-round-countdown": "countdown",
 	"s-round": "drawing",
 	"s-round-cheater": "drawing",
 	"s-round-last10": "last10",

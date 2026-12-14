@@ -447,7 +447,14 @@ export function JoinFormView({
 					<form onSubmit={onSubmitCode} className="flex flex-col gap-4">
 						{canScan && (
 							<>
-								<Button size="lg" variant="primary" onClick={() => setScanning(true)} disabled={busy || offline}>
+								{/* Tighter side padding: at lg the label and icon only just fit a 390 px phone. */}
+								<Button
+									size="lg"
+									variant="primary"
+									className="[--btn-pad:0.45em_0.4em]"
+									onClick={() => setScanning(true)}
+									disabled={busy || offline}
+								>
 									<QrIcon className="w-[1em] h-[1em]" />
 									Scan QR code
 								</Button>

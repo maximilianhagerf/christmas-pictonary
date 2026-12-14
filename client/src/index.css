@@ -363,6 +363,14 @@
 	.garland-reverse::before {
 		animation-direction: reverse;
 	}
+	/* Landing on wide screens: tilted, wider than the viewport so the raised end never shows a gap. */
+	@media (min-width: 64rem) {
+		.garland-tilt {
+			width: 120vw;
+			margin-left: -10vw;
+			rotate: -10deg;
+		}
+	}
 	@media (prefers-reduced-motion: reduce) {
 		.garland::before {
 			animation: none;

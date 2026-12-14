@@ -1,6 +1,7 @@
 /**
  * Main area of the Player device once joined, by room phase:
  * - lobby: waiting for the host to start; tap an avatar to switch to it.
+ * - round (countdown): the 3-2-1 Countdown, Word hidden.
  * - round (drawing): Word + countdown, canvas (fresh per round, restored after a Reconnect), Santa's guess, and a
  *   two-tap **Clear** (first tap arms it: red "Sure?"; second tap wipes the canvas).
  * - round (late joiner, `waiting`): watcher state until the next round.
@@ -14,7 +15,7 @@ import { pct, wordLabel } from "../format";
 import { AvatarPicker } from "./AvatarPicker";
 import { DrawingCanvas } from "./DrawingCanvas";
 import { GuessLabel } from "./GuessLabel";
-import { Countdown, standings } from "./Round";
+import { CountdownOverlay, RoundTimer } from "./Round";
 import { Button } from "./ui";
 
 /** How long an armed Clear waits for the second tap. */
@@ -45,16 +46,33 @@ function ClearButton({ onClear, disabled }: { onClear: () => void; disabled: boo
 	);
 }
 
+/** Medal colours for 1st, 2nd and 3rd: gold, silver, bronze. */
+const MEDAL: Record<number, string> = { 1: "bg-accent", 2: "bg-[#cfd3d8]", 3: "bg-[#d08a4e]" };
+
+/** Big place ("1st", "12th"): on a gold, silver or bronze medal for the top three, plain below. */
+function Place({ n }: { n: number }) {
+	const medal = MEDAL[n];
+	if (!medal) return <p className="caps text-8xl tabular-nums">{ordinal(n)}</p>;
+	return (
+		<p
+			className={`caps text-7xl tabular-nums text-ink ${medal} border-2 border-ink rounded-full size-44 grid place-items-center`}
+			title={["", "Gold", "Silver", "Bronze"][n]}
+		>
+			{ordinal(n)}
+		</p>
+	);
+}
+
 /** "1st", "2nd", "3rd", "4th"… */
 function ordinal(n: number): string {
 	const suffix = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
 	return `${n}${suffix}`;
 }
 
-/** Centered message panel for non-drawing states (flat white, not tappable). */
+/** Centered message area for non-drawing states: plain page background, no panel (white is for the canvas). */
 function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
 	return (
-		<div className={`well flex-1 flex flex-col items-center justify-center gap-3 text-center p-6 ${className}`}>
+		<div className={`flex-1 flex flex-col items-center justify-center gap-3 text-center p-6 ${className}`}>
 			{children}
 		</div>
 	);
@@ -94,10 +112,12 @@ export function PlayerStage({
 			<Card className={className}>
 				<h2 className="title text-5xl">Round {round.number} is on</h2>
 				<p>Watch the big screen. You join next round.</p>
-				<Countdown round={round} className="text-5xl" />
+				<RoundTimer round={round} className="text-5xl" />
 			</Card>
 		);
 	}
+
+	if (room?.phase === "round" && round?.status === "countdown") return <CountdownOverlay round={round} big={false} />;
 
 	if (room?.phase === "round" && round) {
 		const ended = round.status === "ended";
@@ -106,7 +126,7 @@ export function PlayerStage({
 			<>
 				<div className={`${className} flex items-center justify-between gap-3`}>
 					<p className="title text-5xl truncate min-w-0">{wordLabel(round.wordId)}</p>
-					<Countdown round={round} className="text-4xl" />
+					<RoundTimer round={round} className="text-4xl" />
 				</div>
 				<div className={className}>
 					<DrawingCanvas
@@ -150,7 +170,7 @@ export function PlayerStage({
 				</p>
 				{mine ? (
 					<>
-						<p className="caps text-8xl tabular-nums">{ordinal(mine.place)}</p>
+						<Place n={mine.place} />
 						<p className="caps text-3xl tabular-nums">+{mine.points} points</p>
 						<p className="text-muted">Best guess {pct(mine.peakProbability)}</p>
 					</>
@@ -166,11 +186,12 @@ export function PlayerStage({
 	}
 
 	if (room?.phase === "final") {
-		const rank = standings(room.players).findIndex((p) => p.id === me?.id) + 1;
+		// Ties share a place (and a medal): 1 + everyone strictly ahead.
+		const rank = me ? 1 + room.players.filter((p) => p.score > me.score).length : 0;
 		return (
 			<Card className={className}>
 				<h2 className="title text-5xl">Game over</h2>
-				{rank > 0 && <p className="caps text-8xl tabular-nums">{ordinal(rank)}</p>}
+				{rank > 0 && <Place n={rank} />}
 				<p className="caps text-3xl tabular-nums">{me?.score ?? 0} points</p>
 				<p>Merry Christmas.</p>
 			</Card>

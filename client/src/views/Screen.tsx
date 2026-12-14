@@ -1,4 +1,4 @@
-import { MAX_PLAYERS, type Room } from "@xmas/shared";
+import type { Room } from "@xmas/shared";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { copyText } from "../clipboard";
 import { CanvasGrid, useSnapshots } from "../components/CanvasGrid";
@@ -7,12 +7,12 @@ import { GalleryModal, NewRoomModal, SpendModal } from "../components/HostPanels
 import { JoinQr, QrIcon, QrModal } from "../components/JoinQr";
 import { LobbyCrowd } from "../components/LobbyCrowd";
 import {
-	CheaterOverlay,
-	Countdown,
+	CountdownOverlay,
 	FinalStandings,
 	OutageBanner,
 	ResultsView,
 	RoundEndOverlay,
+	RoundTimer,
 	ScoreBoard,
 	useCheaterFlash,
 } from "../components/Round";
@@ -210,7 +210,6 @@ export function ScreenView({
 	const origin = shareOrigin();
 	const joinUrl = `${origin.replace(/^https?:\/\//, "")}/join`;
 	const overlay = <ConnectionOverlay status={status} onReconnect={onReconnect} variant="screen" />;
-	const cheaterNames = players.filter((p) => flashing.has(p.id)).map((p) => p.name);
 	const errorBar = error && (
 		<p className="text-[1.4vw] font-medium bg-accent-2 text-paper px-[2vw] py-[0.5vw] shrink-0">{error}</p>
 	);
@@ -218,6 +217,13 @@ export function ScreenView({
 	if (room?.phase === "round" && room.round) {
 		const round = room.round;
 		const drawers = players.filter((p) => !p.waiting);
+		if (round.status === "countdown")
+			return (
+				<main className="h-dvh overflow-hidden">
+					<CountdownOverlay round={round} />
+					{overlay}
+				</main>
+			);
 		return (
 			<main className="h-dvh overflow-hidden px-[1.2vw] py-[0.8vw] flex flex-col gap-[0.6vw]">
 				{/* Word dead center: equal side columns, the countdown in the right one. */}
@@ -228,7 +234,7 @@ export function ScreenView({
 					>
 						{wordLabel(round.wordId)}
 					</h1>
-					<Countdown round={round} className="text-[4.4vw] justify-self-end" />
+					<RoundTimer round={round} className="text-[4.4vw] justify-self-end" />
 				</header>
 				<OutageBanner show={room.outage} className="text-[1.6vw] py-[0.4vw] shrink-0" />
 				{errorBar}
@@ -236,7 +242,6 @@ export function ScreenView({
 					<CanvasGrid players={drawers} snapshots={snapshots} flashing={flashing} />
 				</section>
 				{round.status === "ended" && <RoundEndOverlay round={round} players={players} snapshots={snapshots} />}
-				<CheaterOverlay names={cheaterNames} />
 				{overlay}
 			</main>
 		);
@@ -352,19 +357,15 @@ export function ScreenView({
 		"cursor-pointer transition-transform hover:-translate-y-[0.15vw] focus-visible:outline-[0.2vw] focus-visible:outline-offset-[0.4vw] focus-visible:outline-paper";
 	return (
 		<main className="h-dvh overflow-hidden flex flex-col">
-			<TopBand className="flex items-center justify-center px-[2vw] py-[1.2vw]">
-				<p className="title text-[2.6vw] text-center max-w-none">
-					Christmas Pictionary {/* Red on pine is too dark to read alone: a thin white outline carries it. */}
-					<span className="text-accent-2 [-webkit-text-stroke:0.06em_var(--color-surface)] [paint-order:stroke_fill]">
-						against Santa
-					</span>
-				</p>
-			</TopBand>
-			{/* Pulled up under the garland so the red half starts behind it. Sizes use min(vw, vh) so the QR and the
-			    code always fit one screen, whatever the projector's aspect ratio. */}
-			<div className="flex-1 min-h-0 -mt-[calc(var(--garland-h)/2)] grid grid-cols-2">
-				<section className="bg-accent-2 text-paper flex flex-col items-center justify-center gap-[min(1.6vw,2.2vh)] px-[3vw] pt-[calc(var(--garland-h)/2+min(1.5vw,2vh))] pb-[min(1.5vw,2vh)] text-center min-h-0">
-					<h1 className="title text-[min(3.6vw,6.5vh)] max-w-none">Scan to join</h1>
+			{/* No band or garland: the title heads the red half. Sizes use min(vw, vh) so the title, QR and code always
+			    fit one screen, whatever the projector's aspect ratio. */}
+			<div className="flex-1 min-h-0 grid grid-cols-2">
+				<section className="bg-accent-2 text-paper flex flex-col items-center justify-center gap-[min(1.4vw,2vh)] px-[3vw] py-[min(1.5vw,2vh)] text-center min-h-0">
+					<p className="title text-[min(3.4vw,6vh)] leading-[1.05] max-w-none">
+						Christmas Pictionary
+						<span className="block text-[0.6em] text-accent">against Santa</span>
+					</p>
+					<h1 className="title text-[min(2.4vw,4.2vh)] max-w-none">Scan to join</h1>
 					{/* QR spans exactly the room code's width: the code sizes the column, the QR fills it. */}
 					<div className="grid w-max gap-[min(1.6vw,2.2vh)] justify-items-center">
 						{fullJoinUrl && (
@@ -410,7 +411,7 @@ export function ScreenView({
 				</section>
 
 				{/* Only what someone can act on: no heading or count; Start round once a connected Player is there. */}
-				<section className="flex flex-col items-center gap-[min(2vw,3vh)] px-[3vw] pt-[calc(var(--garland-h)/2+min(2.5vw,3.5vh))] pb-[min(2.5vw,3.5vh)] min-h-0">
+				<section className="flex flex-col items-center gap-[min(2vw,3vh)] px-[3vw] py-[min(2.5vw,3.5vh)] min-h-0">
 					{error && (
 						<p className="w-full text-[1.6vw] font-semibold bg-accent-2 text-paper px-[1.5vw] py-[0.6vw]">{error}</p>
 					)}

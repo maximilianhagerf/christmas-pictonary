@@ -4,7 +4,7 @@
  * - `bestGrid`: columns/rows that make square tiles as big as possible in the available box.
  * - `CanvasGrid`: every Player's latest drawing at once, no scrolling; name + Santa's guess overlaid on the tile.
  */
-import { decodeSnapshotFrame, type Player } from "@xmas/shared";
+import { AVATARS, decodeSnapshotFrame, type Player } from "@xmas/shared";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { Avatar } from "./Avatar";
 import { GuessLabel } from "./GuessLabel";
@@ -106,11 +106,13 @@ export function CanvasGrid({
 }
 
 /**
- * One square drawing tile: white paper, ink border (flat, no shadow: tiles are not tappable), a pine strip with
- * avatar, name and Santa's guess. Offline Players fade; a cheater flash turns the tile red.
+ * One square drawing tile: white paper, ink border (flat, no shadow: tiles are not tappable), a strip in the
+ * Player's avatar colour with avatar, name and Santa's guess (ink text on gold, paper on pine or red). Offline Players fade; a cheater flash turns the tile red.
  */
 function Tile({ player: p, src, size, cheat }: { player: Player; src?: string; size: number; cheat: boolean }) {
 	const font = Math.max(12, Math.round(size * 0.045));
+	const color = (AVATARS.find((a) => a.id === p.avatarId) ?? AVATARS[0]).color;
+	const onGold = color === AVATARS[1].color;
 	return (
 		<li
 			className={`relative bg-white border-2 border-ink rounded-card overflow-hidden ${p.connected ? "" : "opacity-40"}`}
@@ -132,10 +134,10 @@ function Tile({ player: p, src, size, cheat }: { player: Player; src?: string; s
 				</span>
 			)}
 			<div
-				className="absolute inset-x-0 bottom-0 flex items-center gap-[0.5em] bg-pine text-paper px-[0.6em] py-[0.35em]"
-				style={{ fontSize: font }}
+				className={`absolute inset-x-0 bottom-0 flex items-center gap-[0.5em] border-t-2 border-ink px-[0.6em] py-[0.35em] ${onGold ? "text-ink" : "text-paper"}`}
+				style={{ fontSize: font, background: color }}
 			>
-				<Avatar id={p.avatarId} size={Math.round(font * 1.8)} rim={false} />
+				<Avatar id={p.avatarId} size={Math.round(font * 1.8)} />
 				<span className="font-bold truncate shrink-0 max-w-[40%]">{p.name}</span>
 				<GuessLabel guess={p.lastGuess} className="truncate ml-auto" />
 			</div>

@@ -123,7 +123,7 @@ function result(players: readonly Player[], santa: boolean): RoundResult {
 }
 
 /** Round sub-states the Screen and phone show differently. */
-export type RoundKind = "drawing" | "last10" | "outage" | "won" | "santa";
+export type RoundKind = "countdown" | "drawing" | "last10" | "outage" | "won" | "santa";
 
 /** A Room in `phase`, built from the preview knobs. */
 export function makeRoom(
@@ -141,8 +141,9 @@ export function makeRoom(
 			? {
 					number: 3,
 					wordId: WORD,
-					status: ended ? ("ended" as const) : ("drawing" as const),
-					startedAt: now - 25_000,
+					status: ended ? ("ended" as const) : kind === "countdown" ? ("countdown" as const) : ("drawing" as const),
+					// The Countdown frame counts 3 → 2 → 1 once, then holds 1.
+					startedAt: kind === "countdown" ? now + 3_000 : now - 25_000,
 					endsAt: now + (kind === "last10" ? 8_000 : 35_000),
 					pausedRemainingMs: kind === "outage" ? 31_000 : null,
 					winnerId: winner,

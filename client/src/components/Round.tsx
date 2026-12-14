@@ -1,13 +1,14 @@
 /**
  * Round UI pieces shared by the Screen and Player views:
- * - `useCountdown` / `Countdown`: seconds left in the round (frozen while the Judge outage pauses the timer).
+ * - `useRoundTimer` / `RoundTimer`: seconds left in the round (frozen while the Judge outage pauses the timer).
+ * - `CountdownOverlay`: the full-pine 3-2-1 Countdown before drawing starts.
  * - `useCheaterFlash`: short-lived set of playerIds to flash 🚫 CHEATER for.
  * - `OutageBanner`, `CheaterOverlay`, `FestiveScore`, `RoundEndOverlay` (gold field for a win, red field for Santa).
  * - `ResultsView` (per-round podium), `ScoreBoard` (total scores, beside the podium between rounds) and
  *   `FinalStandings` (after the last round), sized for a projector. Both take optional Game wins per playerId.
  */
-import { FESTIVE_MAX, type Player, type Room, type Round, type RoundResult } from "@xmas/shared";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { FESTIVE_MAX, type Player, ROUND_MS, type Room, type Round, type RoundResult } from "@xmas/shared";
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { pct, wordLabel } from "../format";
 import { gameWinners } from "../gameWins";
 import { Avatar } from "./Avatar";
@@ -16,15 +17,16 @@ import { WinsBadge } from "./HostPanels";
 /** How long a cheater flash stays up. */
 export const CHEATER_FLASH_MS = 2500;
 
-/** Milliseconds left in a round: frozen at `pausedRemainingMs` during an outage, else `endsAt - now`. */
+/** Milliseconds left in a round: full during the Countdown, frozen at `pausedRemainingMs` during an outage, else `endsAt - now`. */
 export function remainingMs(round: Round, now: number): number {
 	if (round.status === "ended") return 0;
+	if (round.status === "countdown") return ROUND_MS;
 	if (round.pausedRemainingMs !== null) return Math.max(0, round.pausedRemainingMs);
 	return Math.max(0, round.endsAt - now);
 }
 
-/** Re-rendering countdown for a round: `{ ms, paused }`. Ticks 4×/s. */
-export function useCountdown(round: Round | null): { ms: number; paused: boolean } {
+/** Re-rendering round timer: `{ ms, paused }`. Ticks 4×/s. */
+export function useRoundTimer(round: Round | null): { ms: number; paused: boolean } {
 	const [now, setNow] = useState(() => Date.now());
 	const active = round?.status === "drawing";
 	useEffect(() => {
@@ -37,11 +39,11 @@ export function useCountdown(round: Round | null): { ms: number; paused: boolean
 }
 
 /**
- * Big seconds-left countdown ("60" down to "0") in the candy capitals. Red under 10 s, muted with "Paused" while the outage holds it.
+ * Big seconds-left round timer ("60" down to "0") in the candy capitals. Red under 10 s, muted with "Paused" while the outage holds it.
  * The digits sit in a fixed-width box: Emilys Candy has no tabular figures, so the time would wobble otherwise.
  */
-export function Countdown({ round, className = "" }: { round: Round | null; className?: string }) {
-	const { ms, paused } = useCountdown(round);
+export function RoundTimer({ round, className = "" }: { round: Round | null; className?: string }) {
+	const { ms, paused } = useRoundTimer(round);
 	const s = Math.ceil(ms / 1000);
 	const color = paused ? "text-muted" : s <= 10 ? "text-accent-2" : "text-ink";
 	return (
@@ -94,14 +96,38 @@ export function OutageBanner({ show, className = "" }: { show: boolean; classNam
 	);
 }
 
+/**
+ * The Countdown: full pine field with a big 3 → 2 → 1, each number popping in, until the server flips the Round to
+ * drawing. The number comes from `startedAt` and never drops below 1, so a late flip just holds "1". The Word stays
+ * hidden. `big` sizes it for the Screen; phones get the same count, smaller.
+ */
+export function CountdownOverlay({ round, big = true }: { round: Round; big?: boolean }) {
+	const [now, setNow] = useState(() => Date.now());
+	useEffect(() => {
+		const t = setInterval(() => setNow(Date.now()), 100);
+		return () => clearInterval(t);
+	}, []);
+	const n = Math.min(3, Math.max(1, Math.ceil((round.startedAt - now) / 1000)));
+	return (
+		<div className="band fixed inset-0 z-30 grid place-items-center text-paper text-center" aria-live="assertive">
+			<div className="flex flex-col items-center gap-[2vh]">
+				<p className={`title max-w-none ${big ? "text-[4vw]" : "text-3xl"}`}>Round {round.number}. Get ready…</p>
+				<p key={n} className={`pop-in caps leading-none tabular-nums ${big ? "text-[30vh]" : "text-[11rem]"}`}>
+					{n}
+				</p>
+			</div>
+		</div>
+	);
+}
+
 /** Full-screen red cheater flash. `names` lists who got caught (empty = hidden). */
 export function CheaterOverlay({ names, big = true }: { names: readonly string[]; big?: boolean }) {
 	if (names.length === 0) return null;
 	return (
 		<div className="fixed inset-0 z-40 grid place-items-center bg-accent-2 pointer-events-none">
 			<div className="text-center text-paper px-6">
-				<p className={`caps ${big ? "text-[16vw]" : "text-7xl"}`}>Cheater.</p>
-				<p className={`font-medium ${big ? "text-[4vw]" : "text-2xl"}`}>{names.join(", ")}</p>
+				<p className={`caps ${big ? "text-[16vw]" : "text-5xl"}`}>Cheater.</p>
+				<p className={`font-medium ${big ? "text-[4vw]" : "text-xl"}`}>{names.join(", ")}</p>
 				<p className={big ? "text-[2vw]" : "text-base"}>No letters allowed. Draw it.</p>
 			</div>
 		</div>
@@ -143,7 +169,7 @@ export function RoundEndOverlay({
 							Nobody drew a convincing <strong className="title">{wordLabel(round.wordId)}</strong> in time.
 						</p>
 					</div>
-					<img src="/art/santa-judge.webp" alt="" className="w-full h-[80vh] object-contain" />
+					<img src="/art/santa-judge.webp" alt="" className="float w-full h-[80vh] object-contain" />
 				</div>
 			</div>
 		);
@@ -153,14 +179,19 @@ export function RoundEndOverlay({
 				<div className="flex flex-col gap-[1.5vw]">
 					<p className="text-[2.2vw] font-semibold">Santa got it. It was a {wordLabel(round.wordId)}.</p>
 					<p className="title text-[9vw]">{winner.name} wins.</p>
-					<Avatar id={winner.avatarId} size={120} />
+					<div className="float self-start" style={{ "--float-delay": "-1.3s" } as CSSProperties}>
+						<Avatar id={winner.avatarId} size={120} />
+					</div>
 				</div>
-				<div className="w-full max-w-[70vh] aspect-square bg-white border-2 border-ink rotate-[-1.5deg] overflow-hidden grid place-items-center">
-					{src ? (
-						<img src={src} alt={`${winner.name}'s winning drawing`} className="w-full h-full object-contain" />
-					) : (
-						<span className="text-muted text-[2vw]">No drawing</span>
-					)}
+				{/* Float on a wrapper: the float animates `rotate`, which would replace the frame's tilt. */}
+				<div className="float w-full max-w-[70vh]">
+					<div className="w-full aspect-square bg-white border-2 border-ink rotate-[-1.5deg] overflow-hidden grid place-items-center">
+						{src ? (
+							<img src={src} alt={`${winner.name}'s winning drawing`} className="w-full h-full object-contain" />
+						) : (
+							<span className="text-muted text-[2vw]">No drawing</span>
+						)}
+					</div>
 				</div>
 			</div>
 		</div>
@@ -197,7 +228,12 @@ export function ResultsView({
 				{result.jevWins && <p className="title text-[min(2.2vw,4vh)] text-accent-2">Santa wins this one.</p>}
 			</div>
 			{result.placements.length === 0 ? (
-				<p className="text-[2vw] text-muted">No drawing got anywhere near. Santa is unimpressed.</p>
+				<div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-[min(1.2vw,2vh)]">
+					{result.jevWins && (
+						<img src="/art/santa-judge.webp" alt="" className="float h-[min(26vw,46vh)] w-auto min-h-0" />
+					)}
+					<p className="text-[min(2vw,3.4vh)] text-muted">No drawing got anywhere near. Santa is unimpressed.</p>
+				</div>
 			) : (
 				<ol className="flex items-end justify-center gap-[2vw]">
 					{result.placements.map((pl) => {
@@ -230,6 +266,12 @@ export function ResultsView({
 							</li>
 						);
 					})}
+					{/* Santa took the Round: he stands beside the podium, so the empty side is his. */}
+					{result.jevWins && (
+						<li className="order-4 self-center">
+							<img src="/art/santa-judge.webp" alt="" className="float h-[min(20vw,36vh)] w-auto" />
+						</li>
+					)}
 				</ol>
 			)}
 			{cheaters.length > 0 && (
