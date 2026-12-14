@@ -61,6 +61,7 @@ const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 test("Screen + Players join, host starts round; snapshot reaches the Screen and Jev guess is broadcast", async () => {
 	const logs: unknown[] = [];
 	const app = startServer({
+		countdownMs: 0,
 		port: 0,
 		jev: createMockJev({ latencyMs: [0, 0] }),
 		scheduler: { log: (e) => logs.push(e) },
@@ -99,7 +100,7 @@ test("Screen + Players join, host starts round; snapshot reaches the Screen and 
 });
 
 test("snapshot from a socket that has not joined is rejected", async () => {
-	const app = startServer({ port: 0, jev: createMockJev({ latencyMs: [0, 0] }) });
+	const app = startServer({ countdownMs: 0, port: 0, jev: createMockJev({ latencyMs: [0, 0] }) });
 	stop = app.stop;
 	const c = await connect(app.server.port as number);
 	c.ws.send(jpeg);
@@ -109,7 +110,7 @@ test("snapshot from a socket that has not joined is rejected", async () => {
 });
 
 test("ping is answered with pong", async () => {
-	const app = startServer({ port: 0, jev: createMockJev({ latencyMs: [0, 0] }) });
+	const app = startServer({ countdownMs: 0, port: 0, jev: createMockJev({ latencyMs: [0, 0] }) });
 	stop = app.stop;
 	const c = await connect(app.server.port as number);
 	c.ws.send(JSON.stringify({ type: "ping" }));
@@ -118,7 +119,7 @@ test("ping is answered with pong", async () => {
 });
 
 test("dropped Screen and Player reconnect mid-round and get their Snapshots back", async () => {
-	const app = startServer({ port: 0, jev: createMockJev({ latencyMs: [0, 0] }) });
+	const app = startServer({ countdownMs: 0, port: 0, jev: createMockJev({ latencyMs: [0, 0] }) });
 	stop = app.stop;
 	const port = app.server.port as number;
 

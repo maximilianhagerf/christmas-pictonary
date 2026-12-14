@@ -14,7 +14,7 @@ function judgement(top: WordId, p: number, tokens = 1000): JevJudgement {
  * Room with 3 Players in the lobby; host conn "s". `from`: engine state to build on (other Rooms already in it);
  * `rng`: random source for round starts (Word picks).
  */
-function game(from: EngineState = initialState(), rng: () => number = () => 0.5) {
+function game(from: EngineState = initialState({ countdownMs: 0 }), rng: () => number = () => 0.5) {
 	let state: EngineState = from;
 	const before = new Set(Object.keys(state.rooms));
 	const seed = 0.1 + before.size * 0.37; // each Room its own code
@@ -60,7 +60,7 @@ test("new Room starts at Game 1 and knows its Judge", () => {
 });
 
 test("create_room without a judge defaults to mock", () => {
-	const s = step(initialState(), { type: "create_room", connId: "s" }, 0, () => 0.1).state;
+	const s = step(initialState({ countdownMs: 0 }), { type: "create_room", connId: "s" }, 0, () => 0.1).state;
 	expect(Object.values(s.rooms)[0]?.room.judge).toBe("mock");
 });
 
@@ -133,7 +133,7 @@ function playGame(g: ReturnType<typeof game>, again = true): WordId[] {
 
 test("a Game never repeats a Word, even after the Room has used the whole list", () => {
 	let n = 0;
-	const g = game(initialState(), () => ((n++ * 37) % 100) / 100);
+	const g = game(initialState({ countdownMs: 0 }), () => ((n++ * 37) % 100) / 100);
 	const games = Math.ceil(WORD_IDS.length / TOTAL_ROUNDS) * 2;
 	for (let i = 0; i < games; i++) {
 		const words = playGame(g);

@@ -3,7 +3,7 @@
  *
  * The websocket layer gives every socket a `connId`, turns inbound frames into `EngineEvent`s,
  * and delivers each `Outbound` either to one connection or to every connection in a room.
- * Round loop: host `start_round` → drawing (60 s, paused during outage) → ended on first win or timeout
+ * Round loop: host `start_round` → countdown (COUNTDOWN_MS) → drawing (60 s, paused during outage) → ended on first win or timeout
  * → after ROUND_END_MS `results` (or `final` after the last round).
  * Reconnect: a session token (or, for a Player who lost it, joining with a disconnected Player's name)
  * re-binds a new connection to the same host / Player. Players are never removed while the room lives.
@@ -14,6 +14,7 @@ import {
 	type AvatarId,
 	AvatarIdSchema,
 	CHEATER_STREAK,
+	COUNTDOWN_MS,
 	type ErrorCode,
 	type JudgeKind,
 	MAX_PLAYERS,
@@ -84,6 +85,8 @@ export type EngineState = {
 	 * next party) does not replay the same few. Lost on a server restart.
 	 */
 	recentWords: WordId[];
+	/** Countdown length before each Round's drawing; COUNTDOWN_MS unless a test shortens it. */
+	countdownMs: number;
 };
 
 /** How many recent Words (all Rooms) a new Round avoids when it can: about the last three Games. */
@@ -122,8 +125,8 @@ export type Outbound = { to: Target; message: ServerMessage };
 export type StepResult = { state: EngineState; out: Outbound[]; closedRooms: string[] };
 
 /** Fresh engine state with no rooms. */
-export function initialState(): EngineState {
-	return { rooms: {}, connRooms: {}, recentWords: [] };
+export function initialState(opts: { countdownMs?: number } = {}): EngineState {
+	return { rooms: {}, connRooms: {}, recentWords: [], countdownMs: opts.countdownMs ?? COUNTDOWN_MS };
 }
 
 /** Random source in [0, 1). Injected so tests are deterministic. */
@@ -189,7 +192,7 @@ class Ctx {
 		readonly now: number,
 		readonly rng: Rng,
 	) {
-		this.state = { rooms: { ...prev.rooms }, connRooms: { ...prev.connRooms }, recentWords: prev.recentWords };
+		this.state = { ...prev, rooms: { ...prev.rooms }, connRooms: { ...prev.connRooms } };
 	}
 	/** Mutable copy of a room, marked active now. */
 	edit(code: string): RoomEntry | undefined {
@@ -323,8 +326,8 @@ function join(ctx: Ctx, ev: Extract<EngineEvent, { type: "join" }>) {
 		name,
 		avatarId: ev.avatarId,
 		connected: true,
-		// Late joiner: watches until the next round starts.
-		waiting: entry.room.phase === "round",
+		// Late joiner: watches until the next round starts. Joining during the Countdown still draws this Round.
+		waiting: entry.room.phase === "round" && entry.room.round?.status !== "countdown",
 		score: 0,
 		cheaterCount: 0,
 		lastGuess: null,
@@ -528,7 +531,15 @@ function tick(ctx: Ctx) {
 	for (const [code, current] of Object.entries(ctx.state.rooms)) {
 		const round = current.room.round;
 		if (current.room.phase !== "round" || !round) continue;
-		if (round.status === "drawing" && round.pausedRemainingMs === null && ctx.now >= round.endsAt) {
+		if (round.status === "countdown" && ctx.now >= round.startedAt) {
+			const entry = ctx.edit(code);
+			if (entry?.room.round) {
+				entry.room.round.status = "drawing";
+				// Judge already down: the timer starts paused, like any outage mid-Round.
+				if (entry.room.outage) entry.room.round.pausedRemainingMs = Math.max(0, entry.room.round.endsAt - ctx.now);
+				ctx.broadcast(entry);
+			}
+		} else if (round.status === "drawing" && round.pausedRemainingMs === null && ctx.now >= round.endsAt) {
 			const entry = ctx.edit(code);
 			if (entry) {
 				endRound(ctx, entry, null);
@@ -573,7 +584,7 @@ function pickWord(ctx: Ctx, entry: RoomEntry): WordId {
 }
 
 /**
- * Host starts the next round: random unused Word, fresh 60 s timer, late joiners become drawers,
+ * Host starts the next round: random unused Word, Countdown, then a fresh 60 s timer, late joiners become drawers,
  * per-round guesses / cheater counts reset. Allowed from lobby or results while rounds remain.
  */
 function startRound(ctx: Ctx, connId: string) {
@@ -601,9 +612,9 @@ function startRound(ctx: Ctx, connId: string) {
 	entry.room.round = {
 		number: entry.room.roundsPlayed + 1,
 		wordId,
-		status: "drawing",
-		startedAt: ctx.now,
-		endsAt: ctx.now + ROUND_MS,
+		status: ctx.state.countdownMs > 0 ? "countdown" : "drawing",
+		startedAt: ctx.now + ctx.state.countdownMs,
+		endsAt: ctx.now + ctx.state.countdownMs + ROUND_MS,
 		pausedRemainingMs: null,
 		winnerId: null,
 		peaks: {},

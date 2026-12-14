@@ -13,7 +13,7 @@ function seeded(seed = 1) {
 
 /** Engine driver with a fake clock: Screen `screen` + Player Max on `c1`. */
 function setup() {
-	let state: EngineState = initialState();
+	let state: EngineState = initialState({ countdownMs: 0 });
 	const now = 1_000_000;
 	const rng = seeded();
 	let last: Outbound[] = [];

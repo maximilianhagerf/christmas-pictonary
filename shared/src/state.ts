@@ -49,7 +49,9 @@ export const RoundSchema = type({
 	/** 1-based. */
 	number: "number.integer >= 1",
 	wordId: WordIdSchema,
-	status: "'drawing' | 'ended'",
+	/** `countdown` until `startedAt`, then `drawing`, then `ended`. */
+	status: "'countdown' | 'drawing' | 'ended'",
+	/** Epoch ms drawing starts (the Countdown ends). */
 	startedAt: "number",
 	/** Epoch ms when the round times out (moves forward while paused). */
 	endsAt: "number",

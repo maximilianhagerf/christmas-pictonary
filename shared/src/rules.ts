@@ -1,5 +1,7 @@
 /** Game constants shared by server and client. */
 export const ROUND_MS = 60_000;
+/** Countdown before a Round's drawing starts (Word hidden, canvas locked). */
+export const COUNTDOWN_MS = 3_000;
 export const TOTAL_ROUNDS = 5;
 /** How long the round-end moment (winner / "Jev wins") shows before results. */
 export const ROUND_END_MS = 5_000;

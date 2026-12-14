@@ -34,6 +34,8 @@ export interface AppOptions {
 	distDir?: string;
 	/** Engine tick interval (round timer, results transition, idle cleanup). Default 250 ms. */
 	tickMs?: number;
+	/** Countdown before each Round's drawing. Default COUNTDOWN_MS; tests shorten it. */
+	countdownMs?: number;
 	/** Passed to the scheduler (timeouts, logging). */
 	scheduler?: Partial<Pick<SchedulerOptions, "log" | "timeoutMs" | "backoffMs" | "timers">>;
 }
@@ -48,7 +50,7 @@ const screenTopic = (code: string) => `screen:${code}`;
 /** Start the server. Returns the Bun server plus `stop()` that also clears the tick interval. */
 export function startServer(opts: AppOptions) {
 	const dist = opts.distDir ?? join(import.meta.dir, "../../client/dist");
-	let state: EngineState = initialState();
+	let state: EngineState = initialState({ countdownMs: opts.countdownMs });
 	const sockets = new Map<string, ServerWebSocket<ConnData>>();
 	let connSeq = 0;
 	/** Room code → latest Snapshot per playerId for one Round (`roundKey`: Game and Round, so Play again starts clean). */

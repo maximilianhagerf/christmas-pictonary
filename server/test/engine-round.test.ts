@@ -1,6 +1,7 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import {
 	AVATAR_IDS,
+	COUNTDOWN_MS,
 	OUTAGE_FAILURES,
 	ROUND_END_MS,
 	ROUND_MS,
@@ -20,9 +21,9 @@ function judgement(top: WordId, p: number, opts: { second?: WordId; secondP?: nu
 	return { probabilities, textProbability: opts.text ?? 0, festive: 2, latencyMs: 100, tokens: 10 } as JevJudgement;
 }
 
-/** Room with `n` Players (p1..pn) in the lobby; host conn "s". */
-function game(n = 3) {
-	let state: EngineState = initialState();
+/** Room with `n` Players (p1..pn) in the lobby; host conn "s". No Countdown unless `countdownMs` is given. */
+function game(n = 3, countdownMs = 0) {
+	let state: EngineState = initialState({ countdownMs });
 	state = step(state, { type: "create_room", connId: "s" }, 0, () => 0.1).state;
 	const code = Object.keys(state.rooms)[0] as string;
 	for (let i = 1; i <= n; i++) {
@@ -164,4 +165,47 @@ test("outage pauses the timer; the next success resumes it", () => {
 	expect(g.room()?.round).toMatchObject({ pausedRemainingMs: null, endsAt: 100_000 + ROUND_MS - 20_000 });
 	g.tick(100_000 + ROUND_MS - 20_000);
 	expect(g.room()?.round?.status).toBe("ended");
+});
+
+describe("Countdown", () => {
+	test("a Round opens with a Countdown, then drawing with the full 60 s", () => {
+		const g = game(3, COUNTDOWN_MS);
+		g.start(1000);
+		expect(g.room()?.round).toMatchObject({
+			status: "countdown",
+			startedAt: 1000 + COUNTDOWN_MS,
+			endsAt: 1000 + COUNTDOWN_MS + ROUND_MS,
+		});
+		g.tick(1000 + COUNTDOWN_MS - 1);
+		expect(g.room()?.round?.status).toBe("countdown");
+		g.tick(1000 + COUNTDOWN_MS);
+		expect(g.room()?.round?.status).toBe("drawing");
+		g.tick(1000 + COUNTDOWN_MS + ROUND_MS - 1);
+		expect(g.room()?.round?.status).toBe("drawing");
+	});
+
+	test("guesses during the Countdown never win", () => {
+		const g = game(3, COUNTDOWN_MS);
+		g.start(0);
+		g.guess("p1", judgement(g.word(), 0.95), 100);
+		expect(g.room()?.round).toMatchObject({ status: "countdown", winnerId: null });
+	});
+
+	test("a Player joining during the Countdown draws this Round", () => {
+		const g = game(1, COUNTDOWN_MS);
+		g.start(0);
+		g.go({ type: "join", connId: "late", code: g.code, name: "Late", avatarId: AVATAR_IDS[5] as string }, 100);
+		expect(g.room()?.players.find((p) => p.name === "Late")?.waiting).toBe(false);
+		g.tick(COUNTDOWN_MS);
+		g.go({ type: "join", connId: "later", code: g.code, name: "Later", avatarId: AVATAR_IDS[6] as string });
+		expect(g.room()?.players.find((p) => p.name === "Later")?.waiting).toBe(true);
+	});
+
+	test("an outage during the Countdown starts drawing paused", () => {
+		const g = game(3, COUNTDOWN_MS);
+		g.start(0);
+		g.go({ type: "guess_failure", code: g.code, playerId: "p1", consecutiveFailures: OUTAGE_FAILURES }, 100);
+		g.tick(COUNTDOWN_MS);
+		expect(g.room()?.round).toMatchObject({ status: "drawing", pausedRemainingMs: ROUND_MS });
+	});
 });

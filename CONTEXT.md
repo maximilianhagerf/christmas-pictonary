@@ -46,6 +46,10 @@ _Avoid_: prompt, target
 **Round**:
 One 60-second drawing phase for one Word, ended by a win or a timeout; a Game has 5.
 
+**Countdown**:
+The 3 seconds before a Round's drawing starts, shown on the Screen and every phone; the Word stays hidden until it ends. A Player joining during it draws that Round.
+_Avoid_: intro, ready phase
+
 **Snapshot**:
 The image of a Player's canvas sent after each stroke, and after a Clear.
 _Avoid_: frame, upload

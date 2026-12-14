@@ -13,7 +13,7 @@ function seeded(seed = 1) {
 
 /** Tiny driver over the public engine API with a fake clock. */
 function harness() {
-	let state: EngineState = initialState();
+	let state: EngineState = initialState({ countdownMs: 0 });
 	let now = 1_000_000;
 	const rng = seeded();
 	let last: Outbound[] = [];

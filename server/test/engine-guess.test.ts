@@ -9,7 +9,7 @@ function judgement(top: WordId, p: number, textProbability = 0): JevJudgement {
 }
 
 function lobbyWithPlayer() {
-	let state: EngineState = initialState();
+	let state: EngineState = initialState({ countdownMs: 0 });
 	let r = step(state, { type: "create_room", connId: "s" }, 0, () => 0.3);
 	state = r.state;
 	const code = Object.keys(state.rooms)[0] as string;
