@@ -1,10 +1,19 @@
+import { lazy, Suspense } from "react";
 import { Button, TopBand } from "./components/ui";
 import { navigate, useRoute } from "./router";
 import { Join } from "./views/Join";
 import { Screen } from "./views/Screen";
 
+/** Dev-only design preview; `import.meta.env.DEV` is false in the build, so these chunks are never emitted. */
+const PreviewPage = import.meta.env.DEV
+	? lazy(() => import("./preview/Preview").then((m) => ({ default: m.PreviewPage })))
+	: null;
+const PreviewFrame = import.meta.env.DEV
+	? lazy(() => import("./preview/Preview").then((m) => ({ default: m.PreviewFrame })))
+	: null;
+
 /** Landing: Join (Player, on a phone) or Create (Screen, on the projector laptop). Pine band with the art up top. */
-function Landing() {
+export function Landing() {
 	return (
 		<main className="min-h-dvh flex flex-col">
 			<TopBand className="mx-auto w-full max-w-6xl px-6 pt-6 pb-4 grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -35,9 +44,21 @@ function Landing() {
 	);
 }
 
-/** Root: picks the view from the URL (`/`, `/screen`, `/join`, `/join/<CODE>`). */
+/** Root: picks the view from the URL (`/`, `/screen`, `/join`, `/join/<CODE>`, dev: `/preview`). */
 export function App() {
 	const route = useRoute();
+	if (route.name === "preview" && PreviewPage)
+		return (
+			<Suspense>
+				<PreviewPage />
+			</Suspense>
+		);
+	if (route.name === "preview-frame" && PreviewFrame)
+		return (
+			<Suspense>
+				<PreviewFrame />
+			</Suspense>
+		);
 	if (route.name === "screen") return <Screen />;
 	if (route.name === "join") return <Join key={route.code} initialCode={route.code} />;
 	return <Landing />;
