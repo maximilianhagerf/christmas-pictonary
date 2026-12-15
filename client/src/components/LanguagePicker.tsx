@@ -1,5 +1,6 @@
 import { LANGUAGES, type Language } from "@xmas/shared";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { type Device, LANGUAGE_NAMES, useLanguage } from "../i18n";
 import { Flag } from "./Flag";
@@ -85,14 +86,18 @@ export function LanguageButton({ device, className = "" }: { device: Device; cla
 						</div>
 					</Modal>
 				) : (
-					<div
-						role="dialog"
-						aria-modal="true"
-						aria-label={t("language.change")}
-						className="fixed inset-0 z-50 bg-paper"
-					>
-						<LanguagePage suggested={language} onPick={pick} />
-					</div>
+					// Into `document.body`: the button sits in the top band, whose stacking context would trap z-50.
+					createPortal(
+						<div
+							role="dialog"
+							aria-modal="true"
+							aria-label={t("language.change")}
+							className="fixed inset-0 z-50 bg-paper"
+						>
+							<LanguagePage suggested={language} onPick={pick} />
+						</div>,
+						document.body,
+					)
 				))}
 		</>
 	);

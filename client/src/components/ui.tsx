@@ -1,4 +1,5 @@
 import { type ComponentProps, type ReactNode, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 /** Small shared UI pieces: the one Button, the pine top band with its garland, the Modal, and line icons in `currentColor`. */
@@ -113,7 +114,8 @@ export function TopBand({ children, className = "" }: { children: ReactNode; cla
 
 /**
  * Screen modal: dimmed backdrop, flat white panel with a title and a ✕ Button. Closes on backdrop click, ✕ or Escape.
- * `className` sizes the panel; content that outgrows it scrolls inside the panel.
+ * `className` sizes the panel; content that outgrows it scrolls inside the panel. Rendered into `document.body`, so
+ * a Modal opened from inside the top band (its own stacking context) still covers the whole page.
  */
 export function Modal({
 	title,
@@ -132,7 +134,7 @@ export function Modal({
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	}, [onClose]);
-	return (
+	return createPortal(
 		<div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 grid place-items-center">
 			<button
 				type="button"
@@ -149,6 +151,7 @@ export function Modal({
 				</div>
 				<div className="min-h-0 overflow-y-auto px-[2vw] pb-[2vw]">{children}</div>
 			</div>
-		</div>
+		</div>,
+		document.body,
 	);
 }

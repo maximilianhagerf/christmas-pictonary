@@ -224,6 +224,17 @@ export function RoundEndOverlay({
 }
 
 /**
+ * Podium frame width per place in vw, shared by Results and the final podium so both look alike. A frame is 5:4
+ * tall (ornament on top), so `frameWidth` bounds it by the viewport height too.
+ */
+const FRAME_VW = { 1: 20, 2: 15, 3: 15 } as const;
+
+/** CSS width of a podium frame `vw` wide, at most twice that in vh so a short screen still fits it. */
+function frameWidth(vw: number): string {
+	return `min(${vw.toFixed(2)}vw, ${(vw * 2).toFixed(2)}vh)`;
+}
+
+/**
  * Per-round results for the Screen: the Word, then the podium (1st/2nd/3rd) with drawings, points and one compact
  * stats line each (peak probability, festive, naughty flashes). Fills its box without scrolling: drawings are sized
  * from the viewport height as well as the width.
@@ -246,8 +257,6 @@ export function ResultsView({
 		.filter(([, n]) => n > 0)
 		.sort((a, b) => b[1] - a[1]);
 	const order = { 1: "order-2", 2: "order-1", 3: "order-3" } as const;
-	// Frame widths: the frame is 5:4 tall (ornament on top), so these are bounded by the height too.
-	const width = { 1: "w-[min(20vw,40vh)]", 2: "w-[min(15vw,30vh)]", 3: "w-[min(15vw,30vh)]" } as const;
 	return (
 		<div className={`flex flex-col items-center justify-center gap-[min(1.2vw,2vh)] w-full ${className}`}>
 			<div className="text-center">
@@ -272,7 +281,11 @@ export function ResultsView({
 						const src = snapshots[pl.playerId];
 						const flags = result.naughtyCounts[pl.playerId] ?? 0;
 						return (
-							<li key={pl.playerId} className={`${order[pl.place]} ${width[pl.place]} flex flex-col gap-[0.5vw]`}>
+							<li
+								key={pl.playerId}
+								className={`${order[pl.place]} flex flex-col gap-[0.5vw]`}
+								style={{ width: frameWidth(FRAME_VW[pl.place]) }}
+							>
 								{/* The frame's metal and ornament say the place: gold + crown, silver medal, bronze medal. */}
 								<span className="sr-only">{t("stage.place", { n: pl.place })}</span>
 								<Frame place={pl.place} className="w-full">
@@ -398,11 +411,11 @@ function gameRank(players: readonly Player[], p: Player): number {
 	return 1 + players.filter((q) => q.score > p.score).length;
 }
 
-/** Final podium sizes per place: column, content width, biggest portrait frame and name (all vw). */
+/** Final podium per place: column, content width and name size (vw); frames as on Results (`FRAME_VW`). */
 const PODIUM = {
-	1: { col: "col-start-2", content: 18, frame: 13, name: 4 },
-	2: { col: "col-start-1", content: 12, frame: 9, name: 2.6 },
-	3: { col: "col-start-3", content: 12, frame: 9, name: 2.6 },
+	1: { col: "col-start-2", content: 22, name: 4 },
+	2: { col: "col-start-1", content: 16, name: 2.6 },
+	3: { col: "col-start-3", content: 16, name: 2.6 },
 } as const;
 
 /**
@@ -423,7 +436,7 @@ function PodiumColumn({
 	const size = PODIUM[place];
 	const n = Math.max(players.length, 1);
 	const slot = size.content / n;
-	const frameVw = Math.min(size.frame, slot - 1);
+	const frameVw = Math.min(FRAME_VW[place], slot - 1);
 	return (
 		<div
 			className={`${size.col} row-start-1 row-span-4 grid grid-rows-subgrid justify-items-center min-w-0 text-center`}
@@ -435,7 +448,7 @@ function PodiumColumn({
 				</p>
 				<div className="flex justify-center items-end gap-[1vw]">
 					{players.map((p) => (
-						<Frame key={p.id} place={place} style={{ width: `${frameVw.toFixed(2)}vw` }}>
+						<Frame key={p.id} place={place} style={{ width: frameWidth(frameVw) }}>
 							<div className="w-[80%] aspect-square">
 								<Avatar id={p.avatarId} size="100%" />
 							</div>
@@ -482,7 +495,7 @@ export function FinalStandings({ room, wins = {} }: { room: Room; wins?: Record<
 	const onPodium = new Set([...top, ...second, ...third].map((p) => p.id));
 	const rest = rows.filter((p) => !onPodium.has(p.id));
 	return (
-		<div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-[4vw] w-full max-w-[90vw] items-center">
+		<div className="grid grid-cols-[minmax(0,1fr)_auto] gap-[4vw] w-full max-w-[90vw] items-center">
 			{top.length > 0 ? (
 				// A podium in the Results order: silver, gold, bronze, the frames standing on one line.
 				<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] grid-rows-[repeat(4,auto)] gap-x-[1.2vw] gap-y-[0.6vw] min-w-0">
