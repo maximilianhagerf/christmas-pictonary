@@ -12,6 +12,9 @@
     "client": {
       "name": "@xmas/client",
       "dependencies": {
+        "@fontsource-variable/nunito": "^5.3.1",
+        "@fontsource/emilys-candy": "^5.3.1",
+        "@fontsource/mountains-of-christmas": "^5.3.1",
         "@xmas/shared": "workspace:*",
         "i18next": "^27.2.13",
         "i18next-icu": "^2.7.1",
@@ -67,6 +70,12 @@
     "@biomejs/cli-win32-arm64": ["@biomejs/cli-win32-arm64@2.6.11", "", { "os": "win32", "cpu": "arm64" }, "sha512-Ihg71B52msrK8ioEQFGtnlRl5h0UFqaJCyJ/sbfzm2WgKVyg9oLQjHvDkKIhy+2okRWhwpWxwi485PbhO5wh0g=="],
 
     "@biomejs/cli-win32-x64": ["@biomejs/cli-win32-x64@2.6.11", "", { "os": "win32", "cpu": "x64" }, "sha512-437Nx3EftvyX0c6HwOPmtehmgjLR5sROsNEilp7sb+6rUmYPTjItsC6AG+Cuhp/xbgi0deMQ9+lyo1CKvxwHJQ=="],
+
+    "@fontsource-variable/nunito": ["@fontsource-variable/nunito@5.3.1", "", {}, "sha512-u19JtI1Qw2Hn0875WF1a3ggiLj+hy5pgS+/JDuYOh/YpzK9cOa4M+DyIWXveA23BMaPKXzacelgz7RSswOXjPQ=="],
+
+    "@fontsource/emilys-candy": ["@fontsource/emilys-candy@5.3.1", "", {}, "sha512-sZ+cj7QPG57voAXzBg7NS1rM3r9T5qj+V2/yOIMUnPm4t0ESMRq9qllF1pAsYuKoDdeLozHPVjUXjlD7ndrk8w=="],
+
+    "@fontsource/mountains-of-christmas": ["@fontsource/mountains-of-christmas@5.3.1", "", {}, "sha512-+fO+4fcDd0qTcVAl8h7oTBVoP7nHa4YIixe0Qv8aDn3GW9sFDFxnQNY1R/rmxHs4ylYlkhwGH6Htg6yYITLt0Q=="],
 
     "@formatjs/fast-memoize": ["@formatjs/fast-memoize@3.1.8", "", {}, "sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA=="],
 

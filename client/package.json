@@ -8,6 +8,9 @@
 		"preview": "vite preview"
 	},
 	"dependencies": {
+		"@fontsource-variable/nunito": "^5.3.1",
+		"@fontsource/emilys-candy": "^5.3.1",
+		"@fontsource/mountains-of-christmas": "^5.3.1",
 		"@xmas/shared": "workspace:*",
 		"i18next": "^27.2.13",
 		"i18next-icu": "^2.7.1",
