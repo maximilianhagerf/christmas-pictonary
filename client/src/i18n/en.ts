@@ -122,8 +122,6 @@ export const en = {
 		festiveShort: "Festive {n}/{max}",
 		naughtyList: "Naughty:",
 		santasList: "Santa’s List",
-		winnerIs: "Game over. The winner is",
-		winnersAre: "Game over. It’s a tie! The winners are",
 		merrySanta: "Merry Christmas from Santa.",
 		santaWinsGame: "Santa wins",
 		nobodyScored: "Nobody scored a point. Merry Christmas anyway.",

@@ -122,8 +122,6 @@ export const es: Messages = {
 		festiveShort: "Navideño {n}/{max}",
 		naughtyList: "Traviesos:",
 		santasList: "La lista de Papá Noel",
-		winnerIs: "Fin del juego. Primer lugar:",
-		winnersAre: "Fin del juego. ¡Empate! Primer lugar:",
 		merrySanta: "Feliz Navidad de parte de Papá Noel.",
 		santaWinsGame: "Gana Papá Noel",
 		nobodyScored: "Nadie sumó ni un punto. Feliz Navidad de todos modos.",

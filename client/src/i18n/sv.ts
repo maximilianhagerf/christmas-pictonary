@@ -119,8 +119,6 @@ export const sv: Messages = {
 		festiveShort: "Julighet {n}/{max}",
 		naughtyList: "Stygga:",
 		santasList: "Tomtens lista",
-		winnerIs: "Spelet är slut. Vinnaren är",
-		winnersAre: "Spelet är slut. Delad seger! Vinnarna är",
 		merrySanta: "God jul önskar Tomten.",
 		santaWinsGame: "Tomten vinner",
 		nobodyScored: "Ingen fick ett enda poäng. God jul ändå.",

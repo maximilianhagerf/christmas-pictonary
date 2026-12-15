@@ -69,7 +69,8 @@ function Place({ n }: { n: number }) {
 	const { t } = useTranslation();
 	const medal = [undefined, t("stage.gold"), t("stage.silver"), t("stage.bronze")][n];
 	return (
-		<p className="caps text-8xl tabular-nums" title={medal}>
+		// normal-case: `caps` would turn the Swedish "1:a" into "1:A", which Swedish never writes.
+		<p className="caps normal-case text-8xl tabular-nums" title={medal}>
 			{t("stage.place", { n })}
 		</p>
 	);

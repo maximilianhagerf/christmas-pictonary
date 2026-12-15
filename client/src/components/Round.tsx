@@ -14,6 +14,7 @@ import { pct } from "../format";
 import { gameWinners } from "../gameWins";
 import { useWordLabel } from "../i18n";
 import { Avatar } from "./Avatar";
+import { Frame } from "./Frame";
 import { WinsBadge } from "./HostPanels";
 import { WordPicture } from "./WordPicture";
 
@@ -151,6 +152,14 @@ export function FestiveScore({ value, className = "" }: { value: number; classNa
 }
 
 /**
+ * Font size of the Round won title ("Rudolph wins.", "¡Gana Rudolph!"): 9vw for short ones, shrunk by length so a
+ * long name or a longer Language stays in its half of the screen instead of running into the drawing.
+ */
+function winTitleSize(title: string): string {
+	return `${Math.min(9, 72 / Math.max(title.length, 1)).toFixed(2)}vw`;
+}
+
+/**
  * Round-end moment on the Screen: the winner's drawing pinned up on the gold field, or Santa and "Santa wins" on
  * the red field on timeout. Shown while the round is `ended` but the room has not moved to results yet.
  */
@@ -167,6 +176,7 @@ export function RoundEndOverlay({
 	const wordLabel = useWordLabel();
 	const winner = round.winnerId ? players.find((p) => p.id === round.winnerId) : undefined;
 	const src = winner ? snapshots[winner.id] : undefined;
+	const title = winner ? t("round.winnerWins", { name: winner.name }) : "";
 	if (!winner)
 		return (
 			<div className="fixed inset-0 z-30 bg-accent-2 text-paper">
@@ -187,14 +197,16 @@ export function RoundEndOverlay({
 			<div className="h-full grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-[4vw] px-[6vw]">
 				<div className="flex flex-col gap-[1.5vw]">
 					<p className="text-[2.2vw] font-semibold">{t("round.santaGotIt", { word: wordLabel(round.wordId) })}</p>
-					<p className="title text-[9vw]">{t("round.winnerWins", { name: winner.name })}</p>
+					<p className="title break-words" style={{ fontSize: winTitleSize(title) }}>
+						{title}
+					</p>
 					<div className="float self-start" style={{ "--float-delay": "-1.3s" } as CSSProperties}>
 						<Avatar id={winner.avatarId} size={120} />
 					</div>
 				</div>
 				{/* Float on a wrapper: the float animates `rotate`, which would replace the frame's tilt. */}
-				<div className="float w-full max-w-[70vh]">
-					<div className="w-full aspect-square bg-white border-2 border-ink rotate-[-1.5deg] overflow-hidden grid place-items-center">
+				<div className="float w-full max-w-[62vh] justify-self-center">
+					<Frame place={1} className="w-full rotate-[-1.5deg]">
 						{src ? (
 							<img
 								src={src}
@@ -204,7 +216,7 @@ export function RoundEndOverlay({
 						) : (
 							<span className="text-muted text-[2vw]">{t("common.noDrawing")}</span>
 						)}
-					</div>
+					</Frame>
 				</div>
 			</div>
 		</div>
@@ -234,7 +246,8 @@ export function ResultsView({
 		.filter(([, n]) => n > 0)
 		.sort((a, b) => b[1] - a[1]);
 	const order = { 1: "order-2", 2: "order-1", 3: "order-3" } as const;
-	const width = { 1: "w-[min(19vw,38vh)]", 2: "w-[min(14vw,29vh)]", 3: "w-[min(14vw,29vh)]" } as const;
+	// Frame widths: the frame is 5:4 tall (ornament on top), so these are bounded by the height too.
+	const width = { 1: "w-[min(20vw,40vh)]", 2: "w-[min(15vw,30vh)]", 3: "w-[min(15vw,30vh)]" } as const;
 	return (
 		<div className={`flex flex-col items-center justify-center gap-[min(1.2vw,2vh)] w-full ${className}`}>
 			<div className="text-center">
@@ -260,7 +273,9 @@ export function ResultsView({
 						const flags = result.naughtyCounts[pl.playerId] ?? 0;
 						return (
 							<li key={pl.playerId} className={`${order[pl.place]} ${width[pl.place]} flex flex-col gap-[0.5vw]`}>
-								<div className="relative w-full aspect-square bg-white border-2 border-ink overflow-hidden grid place-items-center">
+								{/* The frame's metal and ornament say the place: gold + crown, silver medal, bronze medal. */}
+								<span className="sr-only">{t("stage.place", { n: pl.place })}</span>
+								<Frame place={pl.place} className="w-full">
 									{src ? (
 										<img
 											src={src}
@@ -270,12 +285,7 @@ export function ResultsView({
 									) : (
 										<span className="text-muted text-[1.4vw]">{t("common.noDrawing")}</span>
 									)}
-									<span
-										className={`caps absolute left-0 top-0 px-[0.6vw] py-[0.3vw] text-[2vw] border-r-2 border-b-2 border-ink ${pl.place === 1 ? "bg-accent" : "bg-paper"}`}
-									>
-										{pl.place}
-									</span>
-								</div>
+								</Frame>
 								<div className="flex items-center gap-[0.6vw] min-w-0">
 									{p && <Avatar id={p.avatarId} size={36} />}
 									<span className="font-bold text-[min(1.6vw,3vh)] truncate">{p?.name ?? "?"}</span>
@@ -373,13 +383,11 @@ export function ScoreBoard({
 }
 
 /**
- * Font size of a winner's name on the gold panel: big for one winner, smaller for a tie, and shrunk for long names
- * so the whole name fits beside the Avatar and crown instead of being truncated.
+ * Font size of a name on a final podium panel: shrunk for long names so the whole name fits under its portrait
+ * (`slotVw` wide, Game wins badge included) instead of being truncated, never above `maxVw`.
  */
-function winnerNameSize(name: string, winners: number): string {
-	const max = winners === 1 ? 7 : 4;
-	const fit = (winners === 1 ? 46 : 32) / Math.max(name.length, 1);
-	return `${Math.min(max, fit).toFixed(2)}vw`;
+function nameSize(name: string, slotVw: number, maxVw: number): string {
+	return `${Math.min(maxVw, (slotVw * 1.5) / Math.max(name.length, 1)).toFixed(2)}vw`;
 }
 
 /** Medal colours for 1st, 2nd and 3rd: gold, silver, bronze (Screen podium panels, and whole phones). */
@@ -390,38 +398,77 @@ function gameRank(players: readonly Player[], p: Player): number {
 	return 1 + players.filter((q) => q.score > p.score).length;
 }
 
-/** A half-size podium panel on the final page: 2nd (silver) or 3rd (bronze), every Player tied on that place. */
-function PlacePanel({
+/** Final podium sizes per place: column, content width, biggest portrait frame and name (all vw). */
+const PODIUM = {
+	1: { col: "col-start-2", content: 18, frame: 13, name: 4 },
+	2: { col: "col-start-1", content: 12, frame: 9, name: 2.6 },
+	3: { col: "col-start-3", content: 12, frame: 9, name: 2.6 },
+} as const;
+
+/**
+ * One column of the final podium: the place over the framed Avatar portrait of every Player tied on it, name and
+ * Game wins under each, their points, and on gold Santa's Christmas wish. Its four rows are a subgrid of the podium,
+ * so the three columns' frames stand on one line, and so do their names and points.
+ */
+function PodiumColumn({
 	place,
 	players,
 	wins,
 }: {
-	place: 2 | 3;
+	place: 1 | 2 | 3;
 	players: readonly Player[];
 	wins: Record<string, number>;
 }) {
 	const { t } = useTranslation();
+	const size = PODIUM[place];
+	const n = Math.max(players.length, 1);
+	const slot = size.content / n;
+	const frameVw = Math.min(size.frame, slot - 1);
 	return (
-		<div className={`well ${MEDAL[place]} p-[1.5vw] flex flex-col gap-[0.5vw] min-w-0`}>
-			<p className="caps text-[2.4vw] leading-none">{t("stage.place", { n: place })}</p>
-			{players.map((p) => (
-				<div key={p.id} className="flex items-center gap-[0.8vw] min-w-0">
-					<Avatar id={p.avatarId} size={players.length > 1 ? 40 : 56} />
-					<p className="title truncate" style={{ fontSize: winnerNameSize(p.name, players.length + 1) }}>
-						{p.name}
-					</p>
-					<WinsBadge count={wins[p.id]} className="text-[1.4vw]" />
+		<div
+			className={`${size.col} row-start-1 row-span-4 grid grid-rows-subgrid justify-items-center min-w-0 text-center`}
+		>
+			{/* The place sits on its own frame, so it comes down with the shorter silver and bronze frames. */}
+			<div className="self-end flex flex-col items-center gap-[0.6vw]">
+				<p className={`caps normal-case leading-none ${place === 1 ? "text-[2.6vw]" : "text-[2vw]"}`}>
+					{t("stage.place", { n: place })}
+				</p>
+				<div className="flex justify-center items-end gap-[1vw]">
+					{players.map((p) => (
+						<Frame key={p.id} place={place} style={{ width: `${frameVw.toFixed(2)}vw` }}>
+							<div className="w-[80%] aspect-square">
+								<Avatar id={p.avatarId} size="100%" />
+							</div>
+						</Frame>
+					))}
 				</div>
-			))}
-			<p className="caps text-[1.6vw] tabular-nums">{t("common.points", { n: players[0]?.score ?? 0 })}</p>
+			</div>
+			<div className="flex justify-center gap-[1vw] max-w-full">
+				{players.map((p) => (
+					<div
+						key={p.id}
+						className="flex items-center justify-center gap-[0.5vw] min-w-0"
+						style={{ width: `${Math.max(frameVw, slot - 1).toFixed(2)}vw` }}
+					>
+						<p className="title truncate" style={{ fontSize: nameSize(p.name, slot, size.name) }}>
+							{p.name}
+						</p>
+						<WinsBadge count={wins[p.id]} className="text-[1.2vw]" />
+					</div>
+				))}
+			</div>
+			<p className={`caps tabular-nums ${place === 1 ? "text-[2.4vw]" : "text-[1.6vw]"}`}>
+				{t("common.points", { n: players[0]?.score ?? 0 })}
+			</p>
+			{place === 1 ? <p className="text-[1.3vw]">{t("round.merrySanta")}</p> : <span />}
 		</div>
 	);
 }
 
 /**
- * Final standings after the last round: the winner on the gold panel (every Player tied on the top score, if any
- * scored), 2nd and 3rd place on half-size silver and bronze panels below it (Players with points only; ties share a
- * place, so a tie for 1st leaves no 2nd), everyone else on Santa's List. `wins`: Game wins per playerId in this Room.
+ * Final standings after the last round: a podium of framed portraits, the winner on the gold panel (every Player
+ * tied on the top score, if any scored) between 2nd on silver and 3rd on bronze (Players with points only; ties share
+ * a place, so a tie for 1st leaves no 2nd), everyone else on Santa's List. `wins`: Game wins per playerId in this Room.
  */
 export function FinalStandings({ room, wins = {} }: { room: Room; wins?: Record<string, number> }) {
 	const { t } = useTranslation();
@@ -434,33 +481,14 @@ export function FinalStandings({ room, wins = {} }: { room: Room; wins?: Record<
 	const third = placed(3);
 	const onPodium = new Set([...top, ...second, ...third].map((p) => p.id));
 	const rest = rows.filter((p) => !onPodium.has(p.id));
-	const avatar = top.length > 2 ? 64 : top.length > 1 ? 80 : 110;
 	return (
-		<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-[4vw] w-full max-w-[90vw] items-center">
+		<div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-[4vw] w-full max-w-[90vw] items-center">
 			{top.length > 0 ? (
-				<div className="flex flex-col gap-[1.5vw] min-w-0">
-					<div className="well bg-accent p-[3vw] flex flex-col gap-[1vw]">
-						<p className="text-[1.8vw] font-semibold">
-							{top.length === 1 ? t("round.winnerIs") : t("round.winnersAre")}
-						</p>
-						{top.map((p) => (
-							<div key={p.id} className="flex items-center gap-[1.5vw] min-w-0">
-								<Avatar id={p.avatarId} size={avatar} />
-								<p className="title truncate" style={{ fontSize: winnerNameSize(p.name, top.length) }}>
-									{p.name}
-								</p>
-								<WinsBadge count={wins[p.id]} className="text-[2.4vw]" />
-							</div>
-						))}
-						<p className="caps text-[3vw] tabular-nums">{t("common.points", { n: top[0]?.score ?? 0 })}</p>
-						<p className="text-[1.6vw]">{t("round.merrySanta")}</p>
-					</div>
-					{(second.length > 0 || third.length > 0) && (
-						<div className="grid grid-cols-2 gap-[1.5vw]">
-							{second.length > 0 && <PlacePanel place={2} players={second} wins={wins} />}
-							{third.length > 0 && <PlacePanel place={3} players={third} wins={wins} />}
-						</div>
-					)}
+				// A podium in the Results order: silver, gold, bronze, the frames standing on one line.
+				<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_minmax(0,1fr)] grid-rows-[repeat(4,auto)] gap-x-[1.2vw] gap-y-[0.6vw] min-w-0">
+					<PodiumColumn place={1} players={top} wins={wins} />
+					{second.length > 0 && <PodiumColumn place={2} players={second} wins={wins} />}
+					{third.length > 0 && <PodiumColumn place={3} players={third} wins={wins} />}
 				</div>
 			) : (
 				<div className="well bg-accent-2 text-paper p-[3vw] flex flex-col gap-[1vw]">

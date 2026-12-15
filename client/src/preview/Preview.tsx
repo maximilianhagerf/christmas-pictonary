@@ -49,7 +49,11 @@ const FRAMES: readonly FrameDef[] = [
 	{ id: "p-round-santa", label: "Santa wins the round", device: "phone" },
 	{ id: "p-watching", label: "Late joiner", device: "phone" },
 	{ id: "p-results", label: "Results", device: "phone" },
+	{ id: "p-results-2nd", label: "Results, 2nd", device: "phone" },
+	{ id: "p-results-3rd", label: "Results, 3rd", device: "phone" },
 	{ id: "p-final", label: "Final", device: "phone" },
+	{ id: "p-final-2nd", label: "Final, 2nd", device: "phone" },
+	{ id: "p-final-3rd", label: "Final, 3rd", device: "phone" },
 	{ id: "p-offline", label: "Connection lost", device: "phone" },
 ];
 
@@ -182,6 +186,14 @@ const ROUND_KIND: Record<string, RoundKind> = {
 	"p-watching": "drawing",
 };
 
+/** Phone frames shown as a Player other than the leader: the fixture's scores put Player i in place i + 1. */
+const MY_INDEX: Record<string, number> = {
+	"p-results-2nd": 1,
+	"p-results-3rd": 2,
+	"p-final-2nd": 1,
+	"p-final-3rd": 2,
+};
+
 const PANEL: Record<string, ScreenPanel> = {
 	"s-results-qr": "qr",
 	"s-results-spend": "spend",
@@ -198,8 +210,11 @@ export function PreviewFrame() {
 	// Before the first render: every frame shows the knob's Language.
 	useState(() => showLanguage(lang));
 	const phone = id.startsWith("p-");
-	// Phones need a Player to be; the late joiner frame is about the last one.
-	const opts = phone ? { ...base, players: Math.max(1, base.players), lateJoiner: id === "p-watching" } : base;
+	// Phones need a Player to be (the 2nd/3rd frames need that many); the late joiner frame is about the last one.
+	const myIndex = MY_INDEX[id] ?? 0;
+	const opts = phone
+		? { ...base, players: Math.max(myIndex + 1, base.players), lateJoiner: id === "p-watching" }
+		: base;
 	const phase =
 		id.includes("round") || id === "p-watching"
 			? "round"
@@ -261,7 +276,7 @@ export function PreviewFrame() {
 				onReconnect={noop}
 			/>
 		);
-	const me = id === "p-watching" ? room.players.at(-1) : room.players[0];
+	const me = id === "p-watching" ? room.players.at(-1) : room.players[myIndex];
 	return (
 		<JoinedView
 			room={room}
