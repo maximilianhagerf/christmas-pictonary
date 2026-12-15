@@ -26,8 +26,9 @@ Dokploy Application settings:
 - Health: `GET /health` → `{"ok":true,"rooms":…,"gamesInProgress":…,"judgeSpentTodayUsd":…}` (counts only, public). Point an uptime monitor at it.
 - Cloudflare: turn on HSTS (SSL/TLS → Edge Certificates). The app sends CSP and the other security headers itself.
 
-**Before every deploy** (a deploy ends every running game, ADR-0001): `curl -s https://<domain>/health` and wait until `gamesInProgress` is 0.
 - Logs: every Jev call is logged as `{"jev":{room,playerId,status,latencyMs,tokens}}`.
+
+**Before every deploy** (a deploy ends every running game, ADR-0001): `curl -s https://<domain>/health` and wait until `gamesInProgress` is 0.
 
 Live judge: Jev direct from TypeSafe (`JUDGE=jev-direct`, model `jev-latest` unless `JEV_MODEL` is set), with no backup judge in production (ADR-0007). Judge selection in code: `JEV_MOCK=1` → mock; `JUDGE=jev-direct` → Jev direct (`TYPESAFE_API_KEY`); otherwise `OPENROUTER_API_KEY` set → **Jev via OpenRouter** (`typesafe/jev-1.14`, override with `JEV_MODEL`); `JUDGE=gemini` → backup Gemini judge (`OPENROUTER_MODEL`, default `google/gemini-3.1-flash-lite`); only `TYPESAFE_API_KEY` → Jev direct from TypeSafe. Real cost comes from OpenRouter's `usage.cost`. See `docs/adr/`.
 
