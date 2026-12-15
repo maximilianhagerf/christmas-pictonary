@@ -7,11 +7,21 @@
 import { LANGUAGES, type Language } from "@xmas/shared";
 import { useEffect, useState } from "react";
 import { Landing } from "../App";
+import type { GalleryItem } from "../components/HostPanels";
 import { LanguagePage } from "../components/LanguagePicker";
 import { asLanguage, LANGUAGE_NAMES, showLanguage } from "../i18n";
 import { JoinedView, JoinFormView } from "../views/Join";
 import { type ScreenPanel, ScreenView } from "../views/Screen";
-import { CODE, DEFAULT_OPTIONS, doodles, type FixtureOptions, makeRoom, makeWins, type RoundKind } from "./fixtures";
+import {
+	CODE,
+	DEFAULT_OPTIONS,
+	doodles,
+	type FixtureOptions,
+	makeGallery,
+	makeRoom,
+	makeWins,
+	type RoundKind,
+} from "./fixtures";
 
 /** Ignores everything (fixture callbacks). */
 const noop = (..._: unknown[]): void => {};
@@ -23,6 +33,7 @@ const FRAMES: readonly FrameDef[] = [
 	{ id: "landing", label: "Landing", device: "screen" },
 	{ id: "s-lobby", label: "Lobby", device: "screen" },
 	{ id: "s-lobby-offline", label: "Lobby, connection lost", device: "screen" },
+	{ id: "s-lobby-language", label: "Lobby, Language picker", device: "screen" },
 	{ id: "s-round-countdown", label: "Countdown", device: "screen" },
 	{ id: "s-round", label: "Round", device: "screen" },
 	{ id: "s-round-last10", label: "Round, last 10 s", device: "screen" },
@@ -37,6 +48,7 @@ const FRAMES: readonly FrameDef[] = [
 	{ id: "s-final", label: "Final", device: "screen" },
 	{ id: "s-final-gallery", label: "Final, gallery", device: "screen" },
 	{ id: "s-final-new-room", label: "New room confirm", device: "screen" },
+	{ id: "s-final-language", label: "Final, Language picker", device: "screen" },
 	{ id: "landing", label: "Landing", device: "phone" },
 	{ id: "p-language", label: "Language (first visit)", device: "phone" },
 	{ id: "p-code", label: "Room code", device: "phone" },
@@ -229,11 +241,19 @@ export function PreviewFrame() {
 	useEffect(() => {
 		void doodles(room.players).then(setSnapshots);
 	}, [room]);
+	const galleryFrame = PANEL[id] === "gallery";
+	const longWord = opts.longWord;
+	const [gallery, setGallery] = useState<GalleryItem[] | null>(null);
+	useEffect(() => {
+		if (galleryFrame) void makeGallery(room.players, longWord).then(setGallery);
+	}, [galleryFrame, room, longWord]);
 	const naughty = id.endsWith("naughty");
 	const status = id.endsWith("offline") ? "closed" : "open";
 
 	if (id === "landing") return <Landing />;
 	if (id === "p-language") return <LanguagePage suggested={lang} onPick={noop} />;
+	// The gallery modal opens on mount, so wait for its drawings.
+	if (galleryFrame && !gallery) return null;
 	if (!phone)
 		return (
 			<ScreenView
@@ -249,6 +269,8 @@ export function PreviewFrame() {
 				onPlayAgain={noop}
 				onNewRoom={noop}
 				initialPanel={PANEL[id] ?? null}
+				galleryItems={gallery ?? undefined}
+				languageOpen={id.endsWith("-language")}
 			/>
 		);
 	if (id === "p-code" || id === "p-name")

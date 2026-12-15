@@ -82,10 +82,14 @@ export function SpendModal({ room, onClose }: { room: Room; onClose: () => void 
 	);
 }
 
-/** Object URLs for the Game's stored drawings; revoked on close. `null` while loading. */
-function useGallery(room: string, game: number): (GalleryDrawing & { url: string })[] | null {
-	const [items, setItems] = useState<(GalleryDrawing & { url: string })[] | null>(null);
+/** One gallery drawing ready to show: its picture as a URL in place of the stored JPEG. */
+export type GalleryItem = Omit<GalleryDrawing, "jpeg"> & { url: string };
+
+/** Object URLs for the Game's stored drawings; revoked on close. `null` while loading. Skipped when `!enabled`. */
+function useGallery(room: string, game: number, enabled: boolean): GalleryItem[] | null {
+	const [items, setItems] = useState<GalleryItem[] | null>(null);
 	useEffect(() => {
+		if (!enabled) return;
 		let live = true;
 		let urls: string[] = [];
 		loadGallery(room, game).then((ds) => {
@@ -98,15 +102,27 @@ function useGallery(room: string, game: number): (GalleryDrawing & { url: string
 			live = false;
 			for (const u of urls) URL.revokeObjectURL(u);
 		};
-	}, [room, game]);
+	}, [room, game, enabled]);
 	return items;
 }
 
-/** Every drawing of this Game, scrollable, one section per Round (Word as heading, Round winner first and marked). */
-export function GalleryModal({ room, onClose }: { room: Room; onClose: () => void }) {
+/**
+ * Every drawing of this Game, scrollable, one section per Round (Word as heading, Round winner first and marked).
+ * Reads the gallery from IndexedDB, unless `items` is given (dev preview fixtures).
+ */
+export function GalleryModal({
+	room,
+	onClose,
+	items: given,
+}: {
+	room: Room;
+	onClose: () => void;
+	items?: GalleryItem[];
+}) {
 	const { t } = useTranslation();
 	const wordLabel = useWordLabel();
-	const items = useGallery(room.code, room.gameNumber);
+	const stored = useGallery(room.code, room.gameNumber, given === undefined);
+	const items = given ?? stored;
 	const byId = new Map(room.players.map((p) => [p.id, p]));
 	const rounds = new Map<number, NonNullable<typeof items>>();
 	for (const d of items ?? []) rounds.set(d.round, [...(rounds.get(d.round) ?? []), d]);
@@ -144,7 +160,7 @@ export function GalleryModal({ room, onClose }: { room: Room; onClose: () => voi
 	);
 }
 
-function GalleryTile({ drawing, player }: { drawing: GalleryDrawing & { url: string }; player: Player | undefined }) {
+function GalleryTile({ drawing, player }: { drawing: GalleryItem; player: Player | undefined }) {
 	const { t } = useTranslation();
 	const wordLabel = useWordLabel();
 	return (

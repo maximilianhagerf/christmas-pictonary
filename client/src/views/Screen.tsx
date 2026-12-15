@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { copyText } from "../clipboard";
 import { CanvasGrid, useSnapshots } from "../components/CanvasGrid";
 import { ConnectionOverlay, clearSession, readSession, saveSession } from "../components/Connection";
-import { GalleryModal, NewRoomModal, SpendModal } from "../components/HostPanels";
+import { type GalleryItem, GalleryModal, NewRoomModal, SpendModal } from "../components/HostPanels";
 import { JoinQr, QrIcon, QrModal } from "../components/JoinQr";
 import { LanguageButton } from "../components/LanguagePicker";
 import { LobbyCrowd } from "../components/LobbyCrowd";
@@ -173,6 +173,10 @@ export type ScreenViewProps = {
 	onNewRoom: () => void;
 	/** Modal open on mount (dev preview). */
 	initialPanel?: ScreenPanel | null;
+	/** Gallery drawings to show in place of the stored ones (dev preview). */
+	galleryItems?: GalleryItem[];
+	/** Language picker open on mount (dev preview). */
+	languageOpen?: boolean;
 };
 
 /** What the Screen shows for a Room, without the socket: every phase, the modals and the connection overlay. */
@@ -189,6 +193,8 @@ export function ScreenView({
 	onPlayAgain: playAgain,
 	onNewRoom: newRoom,
 	initialPanel = null,
+	galleryItems,
+	languageOpen = false,
 }: ScreenViewProps) {
 	const { t } = useTranslation();
 	const wordLabel = useWordLabel();
@@ -290,7 +296,7 @@ export function ScreenView({
 					<Button size="sm" className="text-[clamp(0.8rem,0.85vw,1.8rem)]" onClick={() => setPanel("new-room")}>
 						{t("screen.newRoom")}
 					</Button>
-					<LanguageButton device="screen" className="text-[1.6vw]" />
+					<LanguageButton device="screen" className="text-[1.6vw]" initialOpen={languageOpen} />
 					<span className="hidden lg:contents">
 						<Button
 							size="icon"
@@ -347,7 +353,7 @@ export function ScreenView({
 				)}
 				{qrOpen && code && <QrModal url={`${origin}/join/${code}`} code={code} onClose={closePanel} />}
 				{panel === "spend" && <SpendModal room={room} onClose={closePanel} />}
-				{panel === "gallery" && <GalleryModal room={room} onClose={closePanel} />}
+				{panel === "gallery" && <GalleryModal room={room} onClose={closePanel} items={galleryItems} />}
 				{panel === "new-room" && <NewRoomModal onConfirm={newRoom} onClose={closePanel} />}
 				{overlay}
 			</main>
@@ -419,7 +425,11 @@ export function ScreenView({
 
 				{/* Only what someone can act on: no heading or count; Start round once a connected Player is there. */}
 				<section className="relative flex flex-col items-center gap-[min(2vw,3vh)] px-[3vw] py-[min(2.5vw,3.5vh)] min-h-0">
-					<LanguageButton device="screen" className="absolute top-[1.2vw] right-[1.2vw] text-[1.4vw]" />
+					<LanguageButton
+						device="screen"
+						className="absolute top-[1.2vw] right-[1.2vw] text-[1.4vw]"
+						initialOpen={languageOpen}
+					/>
 					{error && (
 						<p className="w-full text-[1.6vw] font-semibold bg-accent-2 text-paper px-[1.5vw] py-[0.6vw]">{error}</p>
 					)}

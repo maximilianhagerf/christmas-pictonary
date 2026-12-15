@@ -59,10 +59,19 @@ export function LanguagePage({ suggested, onPick }: { suggested: Language; onPic
  * Small flag Button showing the current Language; a tap opens the three flags to switch (remembered for `device`).
  * Phones show it outside drawing; the Screen in the lobby and between Rounds.
  */
-export function LanguageButton({ device, className = "" }: { device: Device; className?: string }) {
+export function LanguageButton({
+	device,
+	className = "",
+	initialOpen = false,
+}: {
+	device: Device;
+	className?: string;
+	/** Picker open on mount (dev preview). */
+	initialOpen?: boolean;
+}) {
 	const { t } = useTranslation();
 	const { language, choose } = useLanguage(device);
-	const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState(initialOpen);
 	const pick = (lng: Language) => {
 		choose(lng);
 		setOpen(false);

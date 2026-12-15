@@ -14,6 +14,7 @@ import {
 	WORDS,
 	type WordId,
 } from "@xmas/shared";
+import type { GalleryItem } from "../components/HostPanels";
 
 /** Knobs on the preview page, shared by every frame. */
 export type FixtureOptions = {
@@ -229,4 +230,31 @@ export async function doodle(seed: number): Promise<string> {
 export async function doodles(players: readonly Player[]): Promise<Record<string, string>> {
 	const entries = await Promise.all(players.map(async (p, i) => [p.id, await doodle(i)] as const));
 	return Object.fromEntries(entries);
+}
+
+/**
+ * A full Game's gallery: every Player's drawing for each of the `TOTAL_ROUNDS` Rounds, a different Word each. One Round
+ * is won by Santa; in the others the top-scored Player who drew it wins (listed first, as the real gallery does).
+ */
+export async function makeGallery(players: readonly Player[], longWord: boolean): Promise<GalleryItem[]> {
+	const drawers = players.filter((p) => !p.waiting);
+	const first = longWord ? LONGEST_WORD : WORD;
+	const words = [first, ...WORD_IDS.filter((w) => w !== first)].slice(0, TOTAL_ROUNDS);
+	const rounds = await Promise.all(
+		words.map((wordId, r) =>
+			Promise.all(
+				drawers.map(async (p, i) => ({
+					room: CODE,
+					game: 1,
+					round: r + 1,
+					wordId,
+					playerId: p.id,
+					// Round 4 goes to Santa; otherwise the winner rotates through the first three Players.
+					winner: r !== 3 && i === r % Math.min(3, drawers.length),
+					url: await doodle(r * MAX_PLAYERS + i),
+				})),
+			),
+		),
+	);
+	return rounds.flatMap((ds) => [...ds].sort((a, b) => Number(b.winner) - Number(a.winner)));
 }
