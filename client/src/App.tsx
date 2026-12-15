@@ -1,5 +1,7 @@
-import { type CSSProperties, lazy, Suspense } from "react";
+import { type CSSProperties, lazy, Suspense, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "./components/ui";
+import { languageFor, showLanguage } from "./i18n";
 import { navigate, useRoute } from "./router";
 import { Join } from "./views/Join";
 import { Screen } from "./views/Screen";
@@ -17,6 +19,7 @@ const PreviewFrame = import.meta.env.DEV
  * garland; title, floating art and the stacked buttons centered.
  */
 export function Landing() {
+	const { t } = useTranslation();
 	return (
 		<main className="band min-h-dvh flex flex-col pb-0!">
 			<div className="flex-1 grid place-items-center px-6 py-8">
@@ -31,22 +34,20 @@ export function Landing() {
 							className="float lg:hidden w-full h-[min(30vh,240px)] object-contain"
 						/>
 						<h1 className="title text-6xl sm:text-7xl lg:text-8xl max-w-none">
-							Christmas Pictionary
+							{t("landing.title")}
 							<span className="block mt-2 text-3xl sm:text-4xl lg:text-5xl text-accent-2 [-webkit-text-stroke:0.14em_var(--color-paper)] [paint-order:stroke_fill]">
-								against Santa
+								{t("landing.against")}
 							</span>
 						</h1>
 						<div className="flex flex-col items-stretch gap-5 w-full max-w-sm mx-auto">
 							<Button variant="primary" size="lg" onClick={() => navigate("/join")}>
-								Join
+								{t("landing.join")}
 							</Button>
 							<Button size="lg" onClick={() => navigate("/screen")}>
-								Create
+								{t("landing.create")}
 							</Button>
 						</div>
-						<p className="text-lg lg:text-xl text-balance text-surface/85">
-							Create on the projector laptop. Join on your phone.
-						</p>
+						<p className="text-lg lg:text-xl text-balance text-surface/85">{t("landing.hint")}</p>
 					</div>
 					<div className="hidden lg:block">
 						<img
@@ -65,6 +66,12 @@ export function Landing() {
 /** Root: picks the view from the URL (`/`, `/screen`, `/join`, `/join/<CODE>`, dev: `/preview`). */
 export function App() {
 	const route = useRoute();
+	// The Screen and a phone keep their own Language: switch when the route moves between them (the preview sets its own).
+	const device = route.name === "screen" ? "screen" : "phone";
+	const preview = route.name === "preview" || route.name === "preview-frame";
+	useEffect(() => {
+		if (!preview) showLanguage(languageFor(device));
+	}, [device, preview]);
 	if (route.name === "preview" && PreviewPage)
 		return (
 			<Suspense>

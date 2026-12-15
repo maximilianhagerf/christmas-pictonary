@@ -1,4 +1,5 @@
 import { AVATAR_IDS, AVATARS, type AvatarId } from "@xmas/shared";
+import { useTranslation } from "react-i18next";
 import { Avatar } from "./Avatar";
 import { Button } from "./ui";
 
@@ -16,6 +17,7 @@ export function AvatarPicker({
 	disabled?: boolean;
 	size?: number;
 }) {
+	const { t } = useTranslation();
 	return (
 		<div className="grid grid-cols-5 gap-3 justify-items-center">
 			{AVATAR_IDS.map((id) => {
@@ -27,7 +29,10 @@ export function AvatarPicker({
 						size="icon"
 						variant={isSelected ? "primary" : "secondary"}
 						aria-pressed={isSelected}
-						aria-label={`${AVATARS.find((a) => a.id === id)?.name ?? id}${isTaken ? " (taken)" : ""}`}
+						aria-label={(() => {
+							const name = AVATARS.find((a) => a.id === id)?.name ?? id;
+							return isTaken ? t("join.taken", { name }) : name;
+						})()}
 						disabled={disabled || isTaken}
 						onClick={() => onPick(id)}
 						className={isTaken ? "opacity-25 grayscale" : ""}

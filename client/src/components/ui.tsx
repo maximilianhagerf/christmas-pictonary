@@ -1,4 +1,5 @@
 import { type ComponentProps, type ReactNode, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 
 /** Small shared UI pieces: the one Button, the pine top band with its garland, the Modal, and line icons in `currentColor`. */
 
@@ -125,6 +126,7 @@ export function Modal({
 	children: ReactNode;
 	className?: string;
 }) {
+	const { t } = useTranslation();
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
 		window.addEventListener("keydown", onKey);
@@ -134,14 +136,14 @@ export function Modal({
 		<div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 grid place-items-center">
 			<button
 				type="button"
-				aria-label="Close"
+				aria-label={t("common.close")}
 				onClick={onClose}
 				className="absolute inset-0 bg-ink/80 cursor-default"
 			/>
 			<div className={`well relative flex flex-col max-h-[90vh] ${className}`}>
 				<div className="flex items-center gap-[1vw] px-[2vw] pt-[1.6vw] pb-[1vw] shrink-0">
 					<h2 className="title text-[3vw] max-w-none flex-1">{title}</h2>
-					<Button size="icon" onClick={onClose} aria-label="Close" className="text-[1.6vw]">
+					<Button size="icon" onClick={onClose} aria-label={t("common.close")} className="text-[1.6vw]">
 						<CloseIcon className="w-[1.2em] h-[1.2em]" />
 					</Button>
 				</div>

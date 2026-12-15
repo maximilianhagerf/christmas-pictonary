@@ -5,7 +5,7 @@ Hackathon multiplayer drawing game. Players draw a Christmas Word on phones; Jev
 ## Layout (one Bun workspace)
 
 - `server/` — Bun.serve entry (`src/index.ts`) serving `client/dist` + websocket at `/ws`. Room engine, guess scheduler, Jev client (`src/jev/`: interface, mock, real), server tests (`test/`), sketch test script. **Server lane.**
-- `client/` — Vite + React + Tailwind (Player view, Screen view). No automated tests. **Client lane.**
+- `client/` — Vite + React + Tailwind (Player view, Screen view). UI text in `src/i18n/` (en, sv, es; i18next + ICU); Word pictures in `public/words/`. No automated tests. **Client lane.**
 - `shared/` — the **Contract** (`@xmas/shared`): arktype schemas for every JSON ws message both directions (`messages.ts`), Room/Player/Round state (`state.ts`), word list (`words.ts`), 10 avatars (`avatars.ts`), game constants (`rules.ts`), binary snapshot frame helpers (`binary.ts`). **Owned by the server lane.**
 - `scripts/` — Ralph loop scripts. Do not edit.
 - `sketch-test/images/` — local test doodles, git-ignored.

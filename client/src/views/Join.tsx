@@ -11,15 +11,19 @@ import {
 	type Room,
 	RoomCodeSchema,
 } from "@xmas/shared";
+import type { TFunction } from "i18next";
 import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Avatar } from "../components/Avatar";
 import { AvatarPicker } from "../components/AvatarPicker";
 import { ConnectionOverlay, clearSession, readSession, type Session, saveSession } from "../components/Connection";
 import { QrIcon } from "../components/JoinQr";
+import { LanguageButton, LanguagePage } from "../components/LanguagePicker";
 import { medalBackground, PlayerStage } from "../components/PlayerStage";
 import { canScanQr, QrScan } from "../components/QrScan";
 import { NaughtyOverlay, OutageBanner, useNaughtyFlash } from "../components/Round";
 import { BackIcon, Button, TopBand } from "../components/ui";
+import { browserLanguage, storedLanguage, useLanguage } from "../i18n";
 import { readRemembered, saveRemembered } from "../remember";
 import { navigate } from "../router";
 import { type SocketStatus, useGameSocket } from "../ws";
@@ -32,23 +36,23 @@ type Step = "code" | "name" | "joined";
 /** How long an error stays up once joined (snapshot / avatar errors are transient). */
 const JOINED_ERROR_MS = 4000;
 
-/** Friendly text for server error codes. `step` matters: `invalid_message` while joining is about the name. */
-function errorText(code: ErrorCode, roomCode: string, step: Step): string {
+/** Friendly text for server error codes, in the phone's Language. `step` matters: `invalid_message` while joining is about the name. */
+function errorText(t: TFunction, code: ErrorCode, roomCode: string, step: Step): string {
 	switch (code) {
 		case "room_not_found":
-			return `No room with code ${roomCode}. Check the code on the big screen.`;
+			return t("error.roomNotFound", { code: roomCode });
 		case "room_full":
-			return `That room is full (${MAX_PLAYERS} players). Ask the host to start a new room.`;
+			return t("error.roomFull", { max: MAX_PLAYERS });
 		case "invalid_message":
-			return step === "name" ? `Name must be 1–${NAME_MAX} characters.` : "That didn't go through. Try again.";
+			return step === "name" ? t("error.nameLength", { max: NAME_MAX }) : t("error.retry");
 		case "avatar_taken":
-			return "Someone grabbed that avatar first. Pick another one.";
+			return t("error.avatarTaken");
 		case "name_taken":
-			return "Someone in this room already has that name. Pick another one.";
+			return t("error.nameTaken");
 		case "session_expired":
-			return "That game is over. Join with a room code.";
+			return t("error.sessionExpired");
 		default:
-			return "Something went wrong. Try again.";
+			return t("error.generic");
 	}
 }
 
@@ -63,12 +67,13 @@ function firstFree(taken: readonly AvatarId[]): AvatarId | undefined {
 }
 
 /** Validate a typed name. Returns error text or null. */
-function nameError(name: string): string | null {
-	return !PlayerNameSchema.allows(name.trim()) ? `Name must be 1–${NAME_MAX} characters.` : null;
+function nameError(t: TFunction, name: string): string | null {
+	return !PlayerNameSchema.allows(name.trim()) ? t("error.nameLength", { max: NAME_MAX }) : null;
 }
 
 /**
- * Player join flow: room code → name + avatar → joined (waiting in lobby).
+ * Player join flow: Language (first visit only) → room code → name + avatar → joined (waiting in lobby).
+ * The Language page is skipped while resuming a stored session, so a Reconnect never waits on it.
  * Reconnect: on every (re)connect a stored session for this Room (or any Room on plain `/join`) is resumed with
  * `reconnect`, restoring the canvas from the Snapshot the server sends back; an expired session falls back to
  * the normal flow. Joining with the name of a disconnected Player takes that Player over (server side).
@@ -82,11 +87,17 @@ function nameError(name: string): string | null {
  * and a 🚫 NAUGHTY flash when Santa spots letters in my drawing.
  */
 export function Join({ initialCode }: { initialCode: string }) {
+	const { t } = useTranslation();
+	const tRef = useRef(t);
+	tRef.current = t;
+	const { choose } = useLanguage("phone");
 	/** Session to resume: stored one, unless the URL names a different Room. */
 	const [resume] = useState<Session | null>(() => {
 		const s = readSession(PLAYER_SESSION_KEY);
 		return s && (initialCode === "" || initialCode === s.code) ? s : null;
 	});
+	/** A Language was chosen on this phone before (or a session is being resumed): no Language page. */
+	const [hasLanguage, setHasLanguage] = useState(() => storedLanguage("phone") !== null || resume !== null);
 	const [step, setStep] = useState<Step>("code");
 	const [code, setCode] = useState(resume?.code ?? initialCode);
 	/** Last name + Avatar on this phone: the name is pre-filled, the Avatar preselected while free. */
@@ -163,7 +174,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 					retryJoin.current = false;
 					const free = firstFree(msg.takenAvatarIds);
 					if (msg.full || !free) {
-						setError(errorText("room_full", msg.code, stepRef.current));
+						setError(errorText(tRef.current, "room_full", msg.code, stepRef.current));
 						setStep("code");
 						break;
 					}
@@ -213,7 +224,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 						}
 						setPicked(null);
 					}
-					setError(errorText(msg.code, codeRef.current, stepRef.current));
+					setError(errorText(tRef.current, msg.code, codeRef.current, stepRef.current));
 					if (msg.code === "room_not_found" || msg.code === "room_full") setStep("code");
 					break;
 			}
@@ -223,7 +234,7 @@ export function Join({ initialCode }: { initialCode: string }) {
 	const submitCode = (e: FormEvent) => {
 		e.preventDefault();
 		if (!RoomCodeSchema.allows(code)) {
-			setError(`Room code is ${ROOM_CODE_LENGTH} letters.`);
+			setError(t("error.codeLength", { n: ROOM_CODE_LENGTH }));
 			return;
 		}
 		setError(null);
@@ -241,14 +252,14 @@ export function Join({ initialCode }: { initialCode: string }) {
 
 	const submitName = (e: FormEvent) => {
 		e.preventDefault();
-		const err = nameError(name);
+		const err = nameError(t, name);
 		if (err) {
 			setError(err);
 			return;
 		}
 		const avatarId = chosenAvatar;
 		if (!avatarId) {
-			setError(errorText("room_full", code, step));
+			setError(errorText(t, "room_full", code, step));
 			return;
 		}
 		setError(null);
@@ -264,6 +275,17 @@ export function Join({ initialCode }: { initialCode: string }) {
 		if (myName && myAvatar) saveRemembered({ name: myName, avatarId: myAvatar });
 	}, [myName, myAvatar]);
 	const offline = status !== "open";
+
+	if (!hasLanguage)
+		return (
+			<LanguagePage
+				suggested={browserLanguage()}
+				onPick={(lng) => {
+					choose(lng);
+					setHasLanguage(true);
+				}}
+			/>
+		);
 
 	if (step === "joined")
 		return (
@@ -349,6 +371,7 @@ export function JoinedView({
 	onSnapshot,
 	onChooseAvatar,
 }: JoinedViewProps) {
+	const { t } = useTranslation();
 	const col = "w-full max-w-[min(100%,70dvh)]";
 	// Gold/silver/bronze fills the whole phone after a Round or at the final; muted text turns ink to stay readable.
 	const medal = medalBackground(room, me);
@@ -360,8 +383,10 @@ export function JoinedView({
 			<header className={`${col} flex items-center gap-3`}>
 				{me && <Avatar id={me.avatarId} size={44} />}
 				<p className="font-bold text-2xl truncate flex-1">{me?.name ?? fallbackName}</p>
-				{me && <span className="caps text-xl tabular-nums">{me.score} pts</span>}
+				{me && <span className="caps text-xl tabular-nums">{t("join.pts", { n: me.score })}</span>}
 				<span className="text-sm text-muted">{code}</span>
+				{/* No Language switch during a Round: a mis-tap there costs drawing time. */}
+				{room?.phase !== "round" && <LanguageButton device="phone" className="text-base" />}
 			</header>
 			<OutageBanner show={!!room?.outage && room.phase === "round"} className={`${col} text-base py-2`} />
 			<PlayerStage
@@ -379,7 +404,7 @@ export function JoinedView({
 					{error}
 				</p>
 			)}
-			<NaughtyOverlay names={naughty ? ["That's you!"] : []} big={false} />
+			<NaughtyOverlay names={naughty ? [t("join.thatsYou")] : []} big={false} />
 			<ConnectionOverlay status={status} onReconnect={onReconnect} variant="phone" />
 		</main>
 	);
@@ -436,17 +461,21 @@ export function JoinFormView({
 }: JoinFormViewProps) {
 	/** Phone camera open to scan the join QR (secure pages only). */
 	const [scanning, setScanning] = useState(false);
+	const { t } = useTranslation();
 	return (
 		<main className="min-h-dvh flex flex-col">
 			<TopBand className="mx-auto w-full max-w-sm px-6 pt-5 pb-3 flex flex-col items-start gap-3">
-				<Button size="sm" onClick={() => navigate("/")}>
-					<BackIcon className="w-[1em] h-[1em]" />
-					Back
-				</Button>
-				<h1 className="title text-6xl">Join the game</h1>
+				<div className="w-full flex items-center justify-between gap-3">
+					<Button size="sm" onClick={() => navigate("/")}>
+						<BackIcon className="w-[1em] h-[1em]" />
+						{t("common.back")}
+					</Button>
+					<LanguageButton device="phone" className="text-base" />
+				</div>
+				<h1 className="title text-6xl">{t("join.title")}</h1>
 			</TopBand>
 			<div className="w-full max-w-sm mx-auto px-6 py-6 flex flex-col gap-6">
-				{step === "code" && resuming && <p className="text-xl">Rejoining…</p>}
+				{step === "code" && resuming && <p className="text-xl">{t("join.rejoining")}</p>}
 
 				{step === "code" && !resuming && (
 					<form onSubmit={onSubmitCode} className="flex flex-col gap-4">
@@ -461,13 +490,13 @@ export function JoinFormView({
 									disabled={busy || offline}
 								>
 									<QrIcon className="w-[1em] h-[1em]" />
-									Scan QR code
+									{t("join.scanQr")}
 								</Button>
-								<p className="text-center text-muted">or type the code</p>
+								<p className="text-center text-muted">{t("join.orType")}</p>
 							</>
 						)}
 						<label htmlFor="code" className="font-medium">
-							Room code
+							{t("join.roomCode")}
 						</label>
 						<input
 							id="code"
@@ -495,7 +524,7 @@ export function JoinFormView({
 							size="lg"
 							disabled={busy || offline || code.length !== ROOM_CODE_LENGTH}
 						>
-							{busy ? "Checking…" : "Next"}
+							{busy ? t("join.checking") : t("join.next")}
 						</Button>
 					</form>
 				)}
@@ -503,10 +532,10 @@ export function JoinFormView({
 				{step === "name" && (
 					<form onSubmit={onSubmitName} className="flex flex-col gap-4">
 						<p className="text-muted">
-							Room <span className="font-medium text-ink">{code}</span>
+							{t("join.room")} <span className="font-medium text-ink">{code}</span>
 						</p>
 						<label htmlFor="name" className="font-medium">
-							Your name
+							{t("join.yourName")}
 						</label>
 						<input
 							id="name"
@@ -517,19 +546,19 @@ export function JoinFormView({
 							// Pre-filled name: no focus, so the keyboard doesn't cover the avatars.
 							// biome-ignore lint/a11y/noAutofocus: single-field step
 							autoFocus={focusName}
-							placeholder="Rudolph"
+							placeholder={t("join.namePlaceholder")}
 							className="field text-3xl font-medium px-4 py-3"
 						/>
 						<p className="text-right text-sm text-muted -mt-2">
 							{name.length}/{NAME_MAX}
 						</p>
-						<p className="font-medium">Pick your avatar</p>
+						<p className="font-medium">{t("join.pickAvatar")}</p>
 						<AvatarPicker selected={chosenAvatar} taken={taken} onPick={onPick} disabled={busy} />
 						<Button type="submit" variant="primary" size="lg" disabled={busy || offline || name.length === 0}>
-							{busy ? "Joining…" : "Continue"}
+							{busy ? t("join.joining") : t("join.continue")}
 						</Button>
 						<Button size="sm" className="self-start" onClick={onDifferentRoom}>
-							Different room
+							{t("join.differentRoom")}
 						</Button>
 					</form>
 				)}

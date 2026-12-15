@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Modal } from "./ui";
 
 /**
@@ -16,6 +17,7 @@ export function JoinQr({
 	color?: string;
 	className?: string;
 }) {
+	const { t } = useTranslation();
 	const [src, setSrc] = useState<string | null>(null);
 	useEffect(() => {
 		let live = true;
@@ -32,7 +34,7 @@ export function JoinQr({
 		};
 	}, [url, color]);
 	if (!src) return null;
-	return <img src={src} alt={`QR code to join: ${url}`} className={className} />;
+	return <img src={src} alt={t("screen.qrAlt", { url })} className={className} />;
 }
 
 /** Small QR icon (four corner squares), `currentColor`. */
@@ -46,8 +48,9 @@ export function QrIcon({ className = "" }: { className?: string }) {
 
 /** Modal with the join QR + Room code. Closes on backdrop click, ✕ or Escape. */
 export function QrModal({ url, code, onClose }: { url: string; code: string; onClose: () => void }) {
+	const { t } = useTranslation();
 	return (
-		<Modal title="Scan to join" onClose={onClose}>
+		<Modal title={t("screen.scanToJoin")} onClose={onClose}>
 			<div className="flex flex-col items-center gap-[1.2vw] px-[1vw]">
 				<JoinQr url={url} className="w-[min(28vw,55vh)] h-[min(28vw,55vh)]" />
 				<p className="caps text-[6vw] tracking-[0.08em]">{code}</p>

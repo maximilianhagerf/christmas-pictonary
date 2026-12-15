@@ -43,6 +43,14 @@ How many Games each Player has won in this Room; survives Play again. Every Play
 The Christmas thing every Player must draw in a Round, picked at random from the word list. A Game never repeats a Word; a Room works through the whole list before reusing one, and prefers Words no Room played recently.
 _Avoid_: prompt, target
 
+**Word picture**:
+The example picture of a Word, shown on each phone during a Round and on the Screen's results, so Players who can't read know what to draw. The same picture for every language.
+_Avoid_: prompt image, hint, reference
+
+**Language**:
+The language a phone shows its words and text in (English, Swedish or Latin American Spanish), chosen by each Player on their own phone; the Screen has its own, English unless the host changes it. Santa and the Judge are not affected.
+_Avoid_: locale, translation (as the choice)
+
 **Round**:
 One 60-second drawing phase for one Word, ended by a win or a timeout; a Game has 5.
 
@@ -59,7 +67,7 @@ A Player wiping their own canvas during a Round (two taps: "Clear", then "Sure?"
 _Avoid_: reset, undo
 
 **Santa**:
-The in-game opponent that guesses what each Player drew; "Santa wins" when nobody reaches the bar in time. The only name Players see.
+The in-game opponent that guesses what each Player drew; "Santa wins" when nobody reaches the bar in time. The only name Players see, in their Language: Santa, Tomten (Swedish), Papá Noel (Spanish).
 _Avoid_: Jev (the opponent's old name), AI, bot
 
 **Judge**:

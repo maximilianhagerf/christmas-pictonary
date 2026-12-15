@@ -2,14 +2,16 @@
  * Host-only pieces of the Screen between Rounds and at the end of a Game:
  * - `SpendModal`: what the Judge cost for the last Round and this Game (estimated from tokens), with a button to the
  *   provider console for the balance (there is no balance API). The one place the UI may name the Judge (ADR-0005).
+ * The spend panel stays in English: it is an operator tool, not party copy. Everything else follows the Screen's Language.
  * - `GalleryModal`: every drawing of the Game, scrollable, grouped by Round.
  * - `NewRoomModal`: confirm before leaving this Room for a fresh one.
  * - `WinsBadge`: a Player's Game wins in this Room (crown + count), nothing at 0.
  */
 import type { JudgeKind, Player, Room, Spend } from "@xmas/shared";
 import { useEffect, useState } from "react";
-import { wordLabel } from "../format";
+import { useTranslation } from "react-i18next";
 import { type GalleryDrawing, loadGallery } from "../gallery";
+import { useWordLabel } from "../i18n";
 import { Avatar } from "./Avatar";
 import { Button, CrownIcon, Modal } from "./ui";
 
@@ -102,14 +104,16 @@ function useGallery(room: string, game: number): (GalleryDrawing & { url: string
 
 /** Every drawing of this Game, scrollable, one section per Round (Word as heading, Round winner first and marked). */
 export function GalleryModal({ room, onClose }: { room: Room; onClose: () => void }) {
+	const { t } = useTranslation();
+	const wordLabel = useWordLabel();
 	const items = useGallery(room.code, room.gameNumber);
 	const byId = new Map(room.players.map((p) => [p.id, p]));
 	const rounds = new Map<number, NonNullable<typeof items>>();
 	for (const d of items ?? []) rounds.set(d.round, [...(rounds.get(d.round) ?? []), d]);
 	return (
-		<Modal title="All the drawings" onClose={onClose} className="w-[90vw]">
+		<Modal title={t("screen.allDrawings")} onClose={onClose} className="w-[90vw]">
 			{items === null ? null : rounds.size === 0 ? (
-				<p className="text-[1.6vw] text-muted py-[2vw]">No drawings saved for this Game.</p>
+				<p className="text-[1.6vw] text-muted py-[2vw]">{t("screen.noDrawings")}</p>
 			) : (
 				<div className="flex flex-col gap-[2.4vw]">
 					{[...rounds].map(([n, ds]) => {
@@ -118,10 +122,12 @@ export function GalleryModal({ room, onClose }: { room: Room; onClose: () => voi
 						return (
 							<section key={n} className="flex flex-col gap-[1vw]">
 								<div className="flex items-baseline gap-[1.2vw]">
-									<p className="caps text-[1.6vw] text-muted">Round {n}</p>
+									<p className="caps text-[1.6vw] text-muted">{t("common.roundN", { n })}</p>
 									<h3 className="title text-[3vw] max-w-none">{first ? wordLabel(first.wordId) : ""}</h3>
 									{santaWins && (
-										<span className="caps text-[1.3vw] bg-accent-2 text-paper px-[0.8vw] py-[0.2vw]">Santa wins</span>
+										<span className="caps text-[1.3vw] bg-accent-2 text-paper px-[0.8vw] py-[0.2vw]">
+											{t("round.santaWinsGame")}
+										</span>
 									)}
 								</div>
 								<ul className="grid grid-cols-5 gap-[1.4vw]">
@@ -139,23 +145,25 @@ export function GalleryModal({ room, onClose }: { room: Room; onClose: () => voi
 }
 
 function GalleryTile({ drawing, player }: { drawing: GalleryDrawing & { url: string }; player: Player | undefined }) {
+	const { t } = useTranslation();
+	const wordLabel = useWordLabel();
 	return (
 		<li className="flex flex-col gap-[0.5vw] min-w-0">
 			<div className="relative w-full aspect-square bg-white border-2 border-ink overflow-hidden">
 				<img
 					src={drawing.url}
-					alt={`${player?.name ?? "Player"}'s ${wordLabel(drawing.wordId)}`}
+					alt={t("screen.drawingOfWord", { name: player?.name ?? "?", word: wordLabel(drawing.wordId) })}
 					className="w-full h-full object-contain"
 				/>
 				{drawing.winner && (
 					<span className="caps absolute left-0 top-0 px-[0.6vw] py-[0.2vw] text-[1.3vw] bg-accent border-r-2 border-b-2 border-ink">
-						Winner
+						{t("screen.winner")}
 					</span>
 				)}
 			</div>
 			<div className="flex items-center gap-[0.5vw] min-w-0">
 				{player && <Avatar id={player.avatarId} size={32} />}
-				<span className="font-semibold text-[1.3vw] truncate">{player?.name ?? "Gone"}</span>
+				<span className="font-semibold text-[1.3vw] truncate">{player?.name ?? t("screen.gone")}</span>
 			</div>
 		</li>
 	);
@@ -163,19 +171,17 @@ function GalleryTile({ drawing, player }: { drawing: GalleryDrawing & { url: str
 
 /** Confirm a New room: says what is lost. Cancel has focus, so Enter / Escape never drops the Room by accident. */
 export function NewRoomModal({ onConfirm, onClose }: { onConfirm: () => void; onClose: () => void }) {
+	const { t } = useTranslation();
 	return (
-		<Modal title="Start a new room?" onClose={onClose} className="w-[min(46vw,90vh)]">
+		<Modal title={t("screen.newRoomTitle")} onClose={onClose} className="w-[min(46vw,90vh)]">
 			<div className="flex flex-col gap-[1.6vw]">
-				<p className="text-[1.4vw]">
-					Everyone is removed and has to scan the new code. Scores, Game wins and the gallery are cleared. Want the same
-					players? Use <strong>Play again</strong> at the end of the Game.
-				</p>
+				<p className="text-[1.4vw]">{t("screen.newRoomBody")}</p>
 				<div className="flex justify-end gap-[1vw]">
 					<Button autoFocus onClick={onClose}>
-						Cancel
+						{t("common.cancel")}
 					</Button>
 					<Button variant="danger" onClick={onConfirm}>
-						New room
+						{t("screen.newRoom")}
 					</Button>
 				</div>
 			</div>
@@ -185,11 +191,12 @@ export function NewRoomModal({ onConfirm, onClose }: { onConfirm: () => void; on
 
 /** A Player's Game wins in this Room: gold crown + count. Renders nothing for 0. */
 export function WinsBadge({ count, className = "" }: { count: number | undefined; className?: string }) {
+	const { t } = useTranslation();
 	if (!count) return null;
 	return (
 		<span
 			className={`caps inline-flex items-center gap-[0.15em] tabular-nums shrink-0 ${className}`}
-			title={`${count} Game${count === 1 ? "" : "s"} won`}
+			title={t("round.gamesWon", { n: count })}
 		>
 			<CrownIcon className="w-[1.1em] h-[1.1em] text-accent" />
 			{count}

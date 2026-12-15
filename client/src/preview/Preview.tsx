@@ -1,11 +1,14 @@
 /**
  * Dev-only design preview (`/preview`): every screen of the app at once, each in its own iframe at real device size
  * (the views size type with vw/vh, so they need their own viewport), fed fixture Rooms instead of a server.
- * Knobs on top (Player count, long names, Game wins, disconnected, late joiner) apply to every frame.
+ * Knobs on top (Language, Player count, long names, longest Word, Game wins, disconnected, late joiner) apply to every frame.
  * `/preview/frame?f=<id>&…` renders one screen full size. Never in the production build (see `App.tsx`).
  */
+import { LANGUAGES, type Language } from "@xmas/shared";
 import { useEffect, useState } from "react";
 import { Landing } from "../App";
+import { LanguagePage } from "../components/LanguagePicker";
+import { asLanguage, LANGUAGE_NAMES, showLanguage } from "../i18n";
 import { JoinedView, JoinFormView } from "../views/Join";
 import { type ScreenPanel, ScreenView } from "../views/Screen";
 import { CODE, DEFAULT_OPTIONS, doodles, type FixtureOptions, makeRoom, makeWins, type RoundKind } from "./fixtures";
@@ -35,6 +38,7 @@ const FRAMES: readonly FrameDef[] = [
 	{ id: "s-final-gallery", label: "Final, gallery", device: "screen" },
 	{ id: "s-final-new-room", label: "New room confirm", device: "screen" },
 	{ id: "landing", label: "Landing", device: "phone" },
+	{ id: "p-language", label: "Language (first visit)", device: "phone" },
 	{ id: "p-code", label: "Room code", device: "phone" },
 	{ id: "p-name", label: "Name + Avatar", device: "phone" },
 	{ id: "p-lobby", label: "Lobby", device: "phone" },
@@ -61,25 +65,33 @@ function readOptions(params: URLSearchParams): FixtureOptions {
 		wins: params.get("wins") === "1",
 		disconnected: params.get("disc") === "1",
 		lateJoiner: params.get("late") === "1",
+		longWord: params.get("word") === "long",
 	};
 }
 
-function query(opts: FixtureOptions): string {
-	const p = new URLSearchParams({ n: String(opts.players) });
+/** Language of every frame (`?lang=`), English by default. */
+function readLanguage(params: URLSearchParams): Language {
+	return asLanguage(params.get("lang")) ?? "en";
+}
+
+function query(opts: FixtureOptions, lang: Language): string {
+	const p = new URLSearchParams({ lang, n: String(opts.players) });
 	if (opts.longNames) p.set("long", "1");
 	if (opts.wins) p.set("wins", "1");
 	if (opts.disconnected) p.set("disc", "1");
 	if (opts.lateJoiner) p.set("late", "1");
+	if (opts.longWord) p.set("word", "long");
 	return p.toString();
 }
 
 /** The overview page: knobs, then every frame scaled down, Screen row first, then phones. */
 export function PreviewPage() {
 	const [opts, setOpts] = useState(() => readOptions(new URLSearchParams(location.search)));
-	const q = query(opts);
+	const [lang, setLang] = useState(() => readLanguage(new URLSearchParams(location.search)));
+	const q = query(opts, lang);
 	useEffect(() => history.replaceState(null, "", `/preview?${q}`), [q]);
 	const set = <K extends keyof FixtureOptions>(k: K, v: FixtureOptions[K]) => setOpts((o) => ({ ...o, [k]: v }));
-	const toggle = (k: "longNames" | "wins" | "disconnected" | "lateJoiner", label: string) => (
+	const toggle = (k: "longNames" | "wins" | "disconnected" | "lateJoiner" | "longWord", label: string) => (
 		<label className="flex items-center gap-2">
 			<input type="checkbox" checked={opts[k]} onChange={(e) => set(k, e.target.checked)} />
 			{label}
@@ -89,6 +101,16 @@ export function PreviewPage() {
 		<main className="min-h-dvh bg-[#e9e6df] text-ink">
 			<header className="sticky top-0 z-10 bg-ink text-paper px-6 py-3 flex flex-wrap items-center gap-6 text-sm">
 				<strong className="text-base">Design preview</strong>
+				<label className="flex items-center gap-2">
+					Language
+					<select value={lang} onChange={(e) => setLang(asLanguage(e.target.value) ?? "en")} className="text-ink">
+						{LANGUAGES.map((l) => (
+							<option key={l} value={l}>
+								{LANGUAGE_NAMES[l]}
+							</option>
+						))}
+					</select>
+				</label>
 				<label className="flex items-center gap-2">
 					Players
 					<input
@@ -101,6 +123,7 @@ export function PreviewPage() {
 					<span className="tabular-nums w-5">{opts.players}</span>
 				</label>
 				{toggle("longNames", "Long names")}
+				{toggle("longWord", "Long word")}
 				{toggle("wins", "Game wins")}
 				{toggle("disconnected", "Some disconnected")}
 				{toggle("lateJoiner", "Late joiner")}
@@ -171,6 +194,9 @@ export function PreviewFrame() {
 	const params = new URLSearchParams(location.search);
 	const id = params.get("f") ?? "landing";
 	const base = readOptions(params);
+	const lang = readLanguage(params);
+	// Before the first render: every frame shows the knob's Language.
+	useState(() => showLanguage(lang));
 	const phone = id.startsWith("p-");
 	// Phones need a Player to be; the late joiner frame is about the last one.
 	const opts = phone ? { ...base, players: Math.max(1, base.players), lateJoiner: id === "p-watching" } : base;
@@ -192,6 +218,7 @@ export function PreviewFrame() {
 	const status = id.endsWith("offline") ? "closed" : "open";
 
 	if (id === "landing") return <Landing />;
+	if (id === "p-language") return <LanguagePage suggested={lang} onPick={noop} />;
 	if (!phone)
 		return (
 			<ScreenView

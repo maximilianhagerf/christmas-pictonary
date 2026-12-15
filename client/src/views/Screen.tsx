@@ -1,10 +1,12 @@
 import type { Room } from "@xmas/shared";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { copyText } from "../clipboard";
 import { CanvasGrid, useSnapshots } from "../components/CanvasGrid";
 import { ConnectionOverlay, clearSession, readSession, saveSession } from "../components/Connection";
 import { GalleryModal, NewRoomModal, SpendModal } from "../components/HostPanels";
 import { JoinQr, QrIcon, QrModal } from "../components/JoinQr";
+import { LanguageButton } from "../components/LanguagePicker";
 import { LobbyCrowd } from "../components/LobbyCrowd";
 import {
 	CountdownOverlay,
@@ -17,9 +19,10 @@ import {
 	useNaughtyFlash,
 } from "../components/Round";
 import { Button, GalleryIcon, InfoIcon, TopBand } from "../components/ui";
-import { wordLabel } from "../format";
+import { WordPicture } from "../components/WordPicture";
 import { pruneGallery, saveDrawing } from "../gallery";
 import { useGameWins } from "../gameWins";
+import { useWordLabel } from "../i18n";
 import { shareOrigin } from "../origin";
 import { type SocketStatus, useGameSocket } from "../ws";
 
@@ -31,7 +34,7 @@ export const SCREEN_SESSION_KEY = "xmas.screen";
 
 /** Round Word font size: 4.4vw, shrunk for long Words so they fit the centered column instead of truncating. */
 function wordSize(label: string): string {
-	return `min(4.4vw, ${(140 / Math.max(label.length, 1)).toFixed(2)}vw)`;
+	return `min(4.4vw, ${(120 / Math.max(label.length, 1)).toFixed(2)}vw)`;
 }
 
 /**
@@ -43,7 +46,7 @@ function wordSize(label: string): string {
  * - lobby: pine band on top, title centered; red half with the QR (`/join/<CODE>`) and the code set huge (clicking
  *   the QR or the link copies the full join link); Players scattered with "I'm <name>!" speech bubbles, or Santa
  *   waiting while nobody has joined; **Start round** once a connected Player is there.
- * - round: Word centered on top, countdown top-right, every Player's live canvas filling the rest of the
+ * - round: Word picture + Word centered on top, countdown top-right, every Player's live canvas filling the rest of the
  *   screen (no scrolling), outage band, naughty flashes; when the round ends: the winner on gold or "Santa wins" on red.
  * - results: one screen, no scrolling. Pine band (round, QR button (modal) so people can (re)join, New room); podium
  *   on the left; Leaderboard beside it with **Next round** in the bottom-right corner.
@@ -51,6 +54,7 @@ function wordSize(label: string): string {
  * Between Rounds and at the end, a desktop-only ⓘ button opens the Judge spend panel (host only: the Screen is the host).
  * Each Round's drawings are saved to the gallery (IndexedDB) when its results show; Game wins live in localStorage.
  * While the socket is down a corner card offers **Reconnect now**.
+ * A flag Button (lobby, between Rounds, end) switches the Screen's Language; English until the host picks another.
  */
 export function Screen() {
 	const [code, setCode] = useState<string | null>(null);
@@ -186,6 +190,8 @@ export function ScreenView({
 	onNewRoom: newRoom,
 	initialPanel = null,
 }: ScreenViewProps) {
+	const { t } = useTranslation();
+	const wordLabel = useWordLabel();
 	const [panel, setPanel] = useState<ScreenPanel | null>(initialPanel);
 	const closePanel = useCallback(() => setPanel(null), []);
 	const qrOpen = panel === "qr";
@@ -193,8 +199,8 @@ export function ScreenView({
 	const [copied, setCopied] = useState(false);
 	useEffect(() => {
 		if (!copied) return;
-		const t = setTimeout(() => setCopied(false), COPIED_MS);
-		return () => clearTimeout(t);
+		const timer = setTimeout(() => setCopied(false), COPIED_MS);
+		return () => clearTimeout(timer);
 	}, [copied]);
 
 	// QR modal is for between Rounds only; spend / gallery panels for between Rounds and the end.
@@ -226,14 +232,14 @@ export function ScreenView({
 			);
 		return (
 			<main className="h-dvh overflow-hidden px-[1.2vw] py-[0.8vw] flex flex-col gap-[0.6vw]">
-				{/* Word dead center: equal side columns, the countdown in the right one. */}
+				{/* Word picture + Word dead center: equal side columns, the countdown in the right one. */}
 				<header className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-[2vw] shrink-0">
-					<h1
-						className="title max-w-[70vw] truncate text-center col-start-2"
-						style={{ fontSize: wordSize(wordLabel(round.wordId)) }}
-					>
-						{wordLabel(round.wordId)}
-					</h1>
+					<div className="col-start-2 w-max max-w-[70vw] flex items-center justify-center gap-[1vw]">
+						<WordPicture wordId={round.wordId} className="h-[5.5vw] w-[5.5vw] shrink-0" />
+						<h1 className="title whitespace-nowrap" style={{ fontSize: wordSize(wordLabel(round.wordId)) }}>
+							{wordLabel(round.wordId)}
+						</h1>
+					</div>
 					<RoundTimer round={round} className="text-[4.4vw] justify-self-end" />
 				</header>
 				<OutageBanner show={room.outage} className="text-[1.6vw] py-[0.4vw] shrink-0" />
@@ -252,10 +258,10 @@ export function ScreenView({
 		return (
 			<main className={`relative flex flex-col ${room.phase === "results" ? "h-dvh overflow-hidden" : "min-h-dvh"}`}>
 				<TopBand className="flex items-center gap-[2vw] px-[2vw] py-[1.2vw]">
-					<p className="title text-[2.6vw] flex-1">Christmas Pictionary</p>
+					<p className="title text-[2.6vw] flex-1">{t("landing.title")}</p>
 					{room.phase === "results" && (
 						<p className="caps text-[1.6vw] text-accent">
-							Round {room.roundsPlayed} of {room.totalRounds}
+							{t("screen.roundOf", { n: room.roundsPlayed, total: room.totalRounds })}
 						</p>
 					)}
 					{room.phase === "results" && code && (
@@ -263,8 +269,8 @@ export function ScreenView({
 							size="icon"
 							className="text-[1.6vw]"
 							onClick={() => setPanel("qr")}
-							aria-label="Show join QR code"
-							title="Show join QR code"
+							aria-label={t("screen.showQr")}
+							title={t("screen.showQr")}
 						>
 							<QrIcon className="w-[1.4em] h-[1.4em]" />
 						</Button>
@@ -273,17 +279,18 @@ export function ScreenView({
 						<>
 							<Button size="sm" onClick={() => setPanel("gallery")}>
 								<GalleryIcon className="w-[1.1em] h-[1.1em]" />
-								Gallery
+								{t("screen.gallery")}
 							</Button>
 							<Button variant="primary" size="md" onClick={playAgain} disabled={status !== "open"}>
-								Play again
+								{t("screen.playAgain")}
 							</Button>
 						</>
 					)}
 					{/* Deliberately small: Play again is the common case; New room drops everyone. */}
 					<Button size="sm" className="text-[clamp(0.8rem,0.85vw,1.8rem)]" onClick={() => setPanel("new-room")}>
-						New room
+						{t("screen.newRoom")}
 					</Button>
+					<LanguageButton device="screen" className="text-[1.6vw]" />
 					<span className="hidden lg:contents">
 						<Button
 							size="icon"
@@ -331,7 +338,7 @@ export function ScreenView({
 										disabled={status !== "open"}
 										className="mt-auto self-end"
 									>
-										Next round
+										{t("screen.nextRound")}
 									</Button>
 								)}
 							</div>
@@ -362,10 +369,10 @@ export function ScreenView({
 			<div className="flex-1 min-h-0 grid grid-cols-2">
 				<section className="bg-accent-2 text-paper flex flex-col items-center justify-center gap-[min(1.4vw,2vh)] px-[3vw] py-[min(1.5vw,2vh)] text-center min-h-0">
 					<p className="title text-[min(3.4vw,6vh)] leading-[1.05] max-w-none">
-						Christmas Pictionary
-						<span className="block text-[0.6em] text-ink">against Santa</span>
+						{t("landing.title")}
+						<span className="block text-[0.6em] text-ink">{t("landing.against")}</span>
 					</p>
-					<h1 className="title text-[min(2.4vw,4.2vh)] max-w-none">Scan to join</h1>
+					<h1 className="title text-[min(2.4vw,4.2vh)] max-w-none">{t("screen.scanToJoin")}</h1>
 					{/* QR spans exactly the room code's width: the code sizes the column, the QR fills it. */}
 					<div className="grid w-max gap-[min(1.6vw,2.2vh)] justify-items-center">
 						{fullJoinUrl && (
@@ -373,7 +380,7 @@ export function ScreenView({
 								<button
 									type="button"
 									onClick={copyJoin}
-									title="Click to copy the join link"
+									title={t("screen.copyLink")}
 									className={`block w-full ${copyable}`}
 								>
 									<JoinQr url={fullJoinUrl} color="#ffffff" className="float w-full h-auto aspect-square" />
@@ -382,20 +389,20 @@ export function ScreenView({
 						)}
 						<p className="text-[min(1.1vw,2vh)] whitespace-nowrap" aria-live="polite">
 							{copied ? (
-								<strong className="font-semibold">Link copied ✓</strong>
+								<strong className="font-semibold">{t("screen.linkCopied")}</strong>
 							) : (
 								<>
-									Or open{" "}
+									{t("screen.orOpen")}{" "}
 									<button
 										type="button"
 										onClick={copyJoin}
 										disabled={!fullJoinUrl}
-										title="Click to copy the join link"
+										title={t("screen.copyLink")}
 										className={`font-semibold ${copyable}`}
 									>
 										{joinUrl}
 									</button>{" "}
-									and type
+									{t("screen.andType")}
 								</>
 							)}
 						</p>
@@ -411,7 +418,8 @@ export function ScreenView({
 				</section>
 
 				{/* Only what someone can act on: no heading or count; Start round once a connected Player is there. */}
-				<section className="flex flex-col items-center gap-[min(2vw,3vh)] px-[3vw] py-[min(2.5vw,3.5vh)] min-h-0">
+				<section className="relative flex flex-col items-center gap-[min(2vw,3vh)] px-[3vw] py-[min(2.5vw,3.5vh)] min-h-0">
+					<LanguageButton device="screen" className="absolute top-[1.2vw] right-[1.2vw] text-[1.4vw]" />
 					{error && (
 						<p className="w-full text-[1.6vw] font-semibold bg-accent-2 text-paper px-[1.5vw] py-[0.6vw]">{error}</p>
 					)}
@@ -419,7 +427,7 @@ export function ScreenView({
 						<div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-[min(1.5vw,2vh)]">
 							<img src="/art/santa-judge.webp" alt="" className="h-[min(18vw,32vh)] w-auto" />
 							<p className="text-[min(2vw,3.4vh)] text-muted">
-								Waiting for players to join
+								{t("screen.waitingPlayers")}
 								<span className="waiting-dots" aria-hidden="true">
 									<span>.</span>
 									<span>.</span>
@@ -433,7 +441,7 @@ export function ScreenView({
 					{canStart && (
 						<div className="pop-in">
 							<Button variant="primary" size="lg" onClick={startRound}>
-								Start round
+								{t("screen.startRound")}
 							</Button>
 						</div>
 					)}

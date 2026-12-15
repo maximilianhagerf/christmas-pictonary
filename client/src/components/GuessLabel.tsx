@@ -1,8 +1,10 @@
 import type { Guess } from "@xmas/shared";
-import { pct, wordLabel } from "../format";
+import { useTranslation } from "react-i18next";
+import { pct } from "../format";
+import { useWordLabel } from "../i18n";
 
 /**
- * Santa's top guess + probability ("Santa: Snowman 72%"), or a thinking placeholder when none yet.
+ * Santa's top guess + probability ("Santa: Snowman 72%", in the current Language), or a thinking placeholder when none yet.
  * `compact` (phone, narrow row): no "Santa:" prefix and a shorter placeholder, so it stays on one line.
  */
 export function GuessLabel({
@@ -14,10 +16,15 @@ export function GuessLabel({
 	compact?: boolean;
 	className?: string;
 }) {
-	if (!guess) return <span className={`opacity-70 ${className}`}>{compact ? "Watching…" : "Santa is watching…"}</span>;
+	const { t } = useTranslation();
+	const wordLabel = useWordLabel();
+	if (!guess)
+		return (
+			<span className={`opacity-70 ${className}`}>{compact ? t("guess.watching") : t("guess.santaWatching")}</span>
+		);
 	return (
 		<span className={className}>
-			{!compact && "Santa: "}
+			{!compact && `${t("guess.santaSays")} `}
 			<strong>{wordLabel(guess.topWordId)}</strong> {pct(guess.topProbability)}
 		</span>
 	);

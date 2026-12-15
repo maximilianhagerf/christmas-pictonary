@@ -11,6 +11,7 @@ import {
 	type RoundResult,
 	TOTAL_ROUNDS,
 	WORD_IDS,
+	WORDS,
 	type WordId,
 } from "@xmas/shared";
 
@@ -26,6 +27,8 @@ export type FixtureOptions = {
 	disconnected: boolean;
 	/** Last Player joined mid-Round. */
 	lateJoiner: boolean;
+	/** Play the Word with the longest label in any Language, to check it fits. */
+	longWord: boolean;
 };
 
 export const DEFAULT_OPTIONS: FixtureOptions = {
@@ -34,6 +37,7 @@ export const DEFAULT_OPTIONS: FixtureOptions = {
 	wins: false,
 	disconnected: false,
 	lateJoiner: false,
+	longWord: false,
 };
 
 const NAMES = ["Rudolph", "Holly", "Jasper", "Noelle", "Kris", "Ivy", "Gus", "Clementine", "Bo", "Marigold"];
@@ -52,6 +56,18 @@ const LONG_NAMES = [
 
 export const CODE = "XMAS";
 const WORD: WordId = WORD_IDS[0] ?? ("tree" as WordId);
+/** The Word whose label is longest in any Language ("Hombrecito de jengibre"). */
+const LONGEST_WORD: WordId =
+	[...WORDS].sort(
+		(a, b) =>
+			Math.max(...Object.values(b.label).map((l) => l.length)) -
+			Math.max(...Object.values(a.label).map((l) => l.length)),
+	)[0]?.id ?? WORD;
+
+/** The Word every fixture Round plays. */
+function wordFor(opts: FixtureOptions): WordId {
+	return opts.longWord ? LONGEST_WORD : WORD;
+}
 
 /** Small deterministic PRNG (mulberry32), so a fixture looks the same on every reload. */
 function rng(seed: number): () => number {
@@ -65,11 +81,11 @@ function rng(seed: number): () => number {
 	};
 }
 
-function guess(i: number, now: number): Guess {
+function guess(i: number, now: number, word: WordId): Guess {
 	const r = rng(i + 7);
 	const right = r() > 0.5;
 	return {
-		topWordId: right ? WORD : (WORD_IDS[Math.floor(r() * WORD_IDS.length)] ?? WORD),
+		topWordId: right ? word : (WORD_IDS[Math.floor(r() * WORD_IDS.length)] ?? word),
 		topProbability: 0.3 + r() * 0.6,
 		correctProbability: right ? 0.4 + r() * 0.3 : r() * 0.3,
 		textProbability: 0,
@@ -90,7 +106,7 @@ export function makePlayers(opts: FixtureOptions, now: number): Player[] {
 		waiting: opts.lateJoiner && i === n - 1,
 		score: Math.max(0, 12 - i * 2 + (i % 2)),
 		naughtyCount: 0,
-		lastGuess: guess(i, now),
+		lastGuess: guess(i, now, wordFor(opts)),
 	})) as Player[];
 }
 
@@ -104,11 +120,11 @@ export function makeWins(players: readonly Player[], opts: FixtureOptions): Reco
 	return wins;
 }
 
-function result(players: readonly Player[], santa: boolean): RoundResult {
+function result(players: readonly Player[], santa: boolean, word: WordId): RoundResult {
 	const podium = santa ? [] : players.filter((p) => !p.waiting).slice(0, 3);
 	return {
 		number: 3,
-		wordId: WORD,
+		wordId: word,
 		winnerId: podium[0]?.id ?? null,
 		jevWins: santa,
 		placements: podium.map((p, i) => ({
@@ -140,7 +156,7 @@ export function makeRoom(
 		phase === "round"
 			? {
 					number: 3,
-					wordId: WORD,
+					wordId: wordFor(opts),
 					status: ended ? ("ended" as const) : kind === "countdown" ? ("countdown" as const) : ("drawing" as const),
 					// The Countdown frame counts 3 → 2 → 1 once, then holds 1.
 					startedAt: kind === "countdown" ? now + 3_000 : now - 25_000,
@@ -160,7 +176,7 @@ export function makeRoom(
 		round,
 		roundsPlayed: final ? TOTAL_ROUNDS : phase === "results" ? 3 : phase === "round" ? 2 : 0,
 		totalRounds: TOTAL_ROUNDS,
-		lastResult: phase === "results" || final ? result(players, !!extra.santa) : null,
+		lastResult: phase === "results" || final ? result(players, !!extra.santa, wordFor(opts)) : null,
 		outage: kind === "outage" && phase === "round",
 		stats: {
 			calls: 214,

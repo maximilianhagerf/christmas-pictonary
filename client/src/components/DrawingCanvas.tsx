@@ -10,6 +10,7 @@
  */
 import { SNAPSHOT_SIZE } from "@xmas/shared";
 import { type PointerEvent, useCallback, useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 
 /** Default ink colour (tools come later). */
 export const BRUSH_COLOR = "#111827";
@@ -192,6 +193,7 @@ export function DrawingCanvas({
 		});
 	}, []);
 
+	const { t } = useTranslation();
 	return (
 		<canvas
 			ref={canvasRef}
@@ -202,7 +204,7 @@ export function DrawingCanvas({
 			onPointerUp={onUp}
 			onPointerCancel={onUp}
 			onContextMenu={(e) => e.preventDefault()}
-			aria-label="Drawing canvas: draw the Word with your finger"
+			aria-label={t("stage.canvas")}
 			className={`block aspect-square w-full bg-white border-2 border-ink rounded-card select-none ${disabled ? "opacity-60" : "cursor-crosshair"} ${className}`}
 			style={{ touchAction: "none", WebkitUserSelect: "none", WebkitTouchCallout: "none" }}
 		/>

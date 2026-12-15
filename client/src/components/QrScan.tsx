@@ -1,5 +1,6 @@
 import { ROOM_CODE_LENGTH, RoomCodeSchema } from "@xmas/shared";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "./ui";
 
 /**
@@ -32,6 +33,9 @@ export function codeFromQr(data: string): string | null {
 
 /** Full-screen rear-camera view; calls `onCode` once with the first Room code it reads. Cancel closes it. */
 export function QrScan({ onCode, onClose }: { onCode: (code: string) => void; onClose: () => void }) {
+	const { t } = useTranslation();
+	const tRef = useRef(t);
+	tRef.current = t;
 	const video = useRef<HTMLVideoElement>(null);
 	const [error, setError] = useState<string | null>(null);
 	const onCodeRef = useRef(onCode);
@@ -52,7 +56,7 @@ export function QrScan({ onCode, onClose }: { onCode: (code: string) => void; on
 						if (done) return;
 						const code = codeFromQr(result.data);
 						if (!code) {
-							setError("That's not a room code. Scan the QR on the big screen.");
+							setError(tRef.current("scan.notCode"));
 							return;
 						}
 						done = true;
@@ -64,7 +68,7 @@ export function QrScan({ onCode, onClose }: { onCode: (code: string) => void; on
 				stop = () => scanner.destroy();
 				return scanner.start();
 			})
-			.catch(() => live && setError("Couldn't open the camera. Allow camera access, or type the code."));
+			.catch(() => live && setError(tRef.current("scan.noCamera")));
 		return () => {
 			live = false;
 			stop();
@@ -75,7 +79,7 @@ export function QrScan({ onCode, onClose }: { onCode: (code: string) => void; on
 		<div
 			role="dialog"
 			aria-modal="true"
-			aria-label="Scan the join QR code"
+			aria-label={t("scan.label")}
 			className="fixed inset-0 z-50 bg-ink flex flex-col"
 		>
 			<div className="relative flex-1 min-h-0">
@@ -86,10 +90,10 @@ export function QrScan({ onCode, onClose }: { onCode: (code: string) => void; on
 					className={error ? "font-medium bg-accent-2 text-paper px-4 py-3" : "text-center"}
 					role={error ? "alert" : undefined}
 				>
-					{error ?? "Point the camera at the QR code on the big screen."}
+					{error ?? t("scan.point")}
 				</p>
 				<Button size="lg" onClick={onClose}>
-					Cancel
+					{t("common.cancel")}
 				</Button>
 			</div>
 		</div>

@@ -6,6 +6,7 @@
  */
 import { AVATARS, decodeSnapshotFrame, type Player } from "@xmas/shared";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Avatar } from "./Avatar";
 import { GuessLabel } from "./GuessLabel";
 
@@ -110,6 +111,7 @@ export function CanvasGrid({
  * Player's avatar colour with avatar, name and Santa's guess (ink text on gold, paper on pine or red). Offline Players fade; a naughty flash turns the tile red.
  */
 function Tile({ player: p, src, size, naughty }: { player: Player; src?: string; size: number; naughty: boolean }) {
+	const { t } = useTranslation();
 	const font = Math.max(12, Math.round(size * 0.045));
 	const color = (AVATARS.find((a) => a.id === p.avatarId) ?? AVATARS[0]).color;
 	const onGold = color === AVATARS[1].color;
@@ -119,10 +121,10 @@ function Tile({ player: p, src, size, naughty }: { player: Player; src?: string;
 			style={{ width: size, height: size }}
 		>
 			{src ? (
-				<img src={src} alt={`${p.name}'s drawing`} className="w-full h-full object-contain" />
+				<img src={src} alt={t("common.drawingOf", { name: p.name })} className="w-full h-full object-contain" />
 			) : (
 				<span className="absolute inset-0 grid place-items-center text-muted" style={{ fontSize: font }}>
-					No drawing yet
+					{t("common.noDrawingYet")}
 				</span>
 			)}
 			{naughty && (
@@ -130,7 +132,7 @@ function Tile({ player: p, src, size, naughty }: { player: Player; src?: string;
 					className="caps absolute inset-0 grid place-items-center bg-accent-2/85 text-paper"
 					style={{ fontSize: font * 2.6 }}
 				>
-					Naughty
+					{t("round.naughtyTag")}
 				</span>
 			)}
 			<div

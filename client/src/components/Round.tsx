@@ -9,10 +9,13 @@
  */
 import { FESTIVE_MAX, type Player, ROUND_MS, type Room, type Round, type RoundResult } from "@xmas/shared";
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { pct, wordLabel } from "../format";
+import { useTranslation } from "react-i18next";
+import { pct } from "../format";
 import { gameWinners } from "../gameWins";
+import { useWordLabel } from "../i18n";
 import { Avatar } from "./Avatar";
 import { WinsBadge } from "./HostPanels";
+import { WordPicture } from "./WordPicture";
 
 /** How long a naughty flash stays up. */
 export const NAUGHTY_FLASH_MS = 2500;
@@ -43,12 +46,13 @@ export function useRoundTimer(round: Round | null): { ms: number; paused: boolea
  * The digits sit in a fixed-width box: Emilys Candy has no tabular figures, so the time would wobble otherwise.
  */
 export function RoundTimer({ round, className = "" }: { round: Round | null; className?: string }) {
+	const { t } = useTranslation();
 	const { ms, paused } = useRoundTimer(round);
 	const s = Math.ceil(ms / 1000);
 	const color = paused ? "text-muted" : s <= 10 ? "text-accent-2" : "text-ink";
 	return (
-		<span className={`caps tabular-nums ${color} ${className}`} title={`${s} seconds left`}>
-			{paused && <span className="text-[0.5em] align-middle mr-[0.3em]">Paused</span>}
+		<span className={`caps tabular-nums ${color} ${className}`} title={t("round.secondsLeft", { n: s })}>
+			{paused && <span className="text-[0.5em] align-middle mr-[0.3em]">{t("round.paused")}</span>}
 			<span className="inline-block min-w-[1.4em] text-center">{s}</span>
 		</span>
 	);
@@ -88,10 +92,11 @@ export function useNaughtyFlash(): { flashing: ReadonlySet<string>; flash: (play
 
 /** "Santa is thinking really hard" band on the gold field, shown while the room's outage flag is set. */
 export function OutageBanner({ show, className = "" }: { show: boolean; className?: string }) {
+	const { t } = useTranslation();
 	if (!show) return null;
 	return (
 		<p role="status" className={`text-center font-medium bg-accent text-accent-ink border-2 border-ink ${className}`}>
-			<strong className="caps">Santa is thinking really hard.</strong> The timer is paused.
+			<strong className="caps">{t("round.outage")}</strong> {t("round.outagePaused")}
 		</p>
 	);
 }
@@ -102,16 +107,19 @@ export function OutageBanner({ show, className = "" }: { show: boolean; classNam
  * hidden. `big` sizes it for the Screen; phones get the same count, smaller.
  */
 export function CountdownOverlay({ round, big = true }: { round: Round; big?: boolean }) {
+	const { t } = useTranslation();
 	const [now, setNow] = useState(() => Date.now());
 	useEffect(() => {
-		const t = setInterval(() => setNow(Date.now()), 100);
-		return () => clearInterval(t);
+		const tick = setInterval(() => setNow(Date.now()), 100);
+		return () => clearInterval(tick);
 	}, []);
 	const n = Math.min(3, Math.max(1, Math.ceil((round.startedAt - now) / 1000)));
 	return (
 		<div className="band fixed inset-0 z-30 grid place-items-center text-paper text-center" aria-live="assertive">
 			<div className="flex flex-col items-center gap-[2vh]">
-				<p className={`title max-w-none ${big ? "text-[4vw]" : "text-3xl"}`}>Round {round.number}. Get ready…</p>
+				<p className={`title max-w-none ${big ? "text-[4vw]" : "text-3xl"}`}>
+					{t("round.getReady", { n: round.number })}
+				</p>
 				<p key={n} className={`pop-in caps leading-none tabular-nums ${big ? "text-[30vh]" : "text-[11rem]"}`}>
 					{n}
 				</p>
@@ -122,13 +130,14 @@ export function CountdownOverlay({ round, big = true }: { round: Round; big?: bo
 
 /** Full-screen red naughty flash. `names` lists who got caught (empty = hidden). */
 export function NaughtyOverlay({ names, big = true }: { names: readonly string[]; big?: boolean }) {
+	const { t } = useTranslation();
 	if (names.length === 0) return null;
 	return (
 		<div className="fixed inset-0 z-40 grid place-items-center bg-accent-2 pointer-events-none">
 			<div className="text-center text-paper px-6">
-				<p className={`caps ${big ? "text-[16vw]" : "text-5xl"}`}>Naughty.</p>
+				<p className={`caps ${big ? "text-[16vw]" : "text-5xl"}`}>{t("round.naughty")}</p>
 				<p className={`font-medium ${big ? "text-[4vw]" : "text-xl"}`}>{names.join(", ")}</p>
-				<p className={big ? "text-[2vw]" : "text-base"}>No letters allowed. Draw it.</p>
+				<p className={big ? "text-[2vw]" : "text-base"}>{t("round.noLetters")}</p>
 			</div>
 		</div>
 	);
@@ -136,12 +145,9 @@ export function NaughtyOverlay({ names, big = true }: { names: readonly string[]
 
 /** Festiveness 0–4, as words: "Festive 3 of 4". */
 export function FestiveScore({ value, className = "" }: { value: number; className?: string }) {
+	const { t } = useTranslation();
 	const n = Math.max(0, Math.min(FESTIVE_MAX, Math.round(value)));
-	return (
-		<span className={className}>
-			Festive {n} of {FESTIVE_MAX}
-		</span>
-	);
+	return <span className={className}>{t("round.festive", { n, max: FESTIVE_MAX })}</span>;
 }
 
 /**
@@ -157,6 +163,8 @@ export function RoundEndOverlay({
 	players: readonly Player[];
 	snapshots: Record<string, string>;
 }) {
+	const { t } = useTranslation();
+	const wordLabel = useWordLabel();
 	const winner = round.winnerId ? players.find((p) => p.id === round.winnerId) : undefined;
 	const src = winner ? snapshots[winner.id] : undefined;
 	if (!winner)
@@ -164,9 +172,10 @@ export function RoundEndOverlay({
 			<div className="fixed inset-0 z-30 bg-accent-2 text-paper">
 				<div className="h-full grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] items-center gap-[4vw] px-[6vw]">
 					<div className="flex flex-col gap-[2vw]">
-						<p className="title text-[11vw]">Santa wins.</p>
+						<p className="title text-[11vw]">{t("common.santaWins")}</p>
+						<p className="text-[2.6vw]">{t("round.timeUp")}</p>
 						<p className="text-[2.6vw]">
-							Nobody drew a convincing <strong className="title">{wordLabel(round.wordId)}</strong> in time.
+							{t("common.theWord")} <strong className="title">{wordLabel(round.wordId)}</strong>
 						</p>
 					</div>
 					<img src="/art/santa-judge.webp" alt="" className="float w-full h-[80vh] object-contain" />
@@ -177,8 +186,8 @@ export function RoundEndOverlay({
 		<div className="fixed inset-0 z-30 bg-accent text-accent-ink">
 			<div className="h-full grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-[4vw] px-[6vw]">
 				<div className="flex flex-col gap-[1.5vw]">
-					<p className="text-[2.2vw] font-semibold">Santa got it. It was a {wordLabel(round.wordId)}.</p>
-					<p className="title text-[9vw]">{winner.name} wins.</p>
+					<p className="text-[2.2vw] font-semibold">{t("round.santaGotIt", { word: wordLabel(round.wordId) })}</p>
+					<p className="title text-[9vw]">{t("round.winnerWins", { name: winner.name })}</p>
 					<div className="float self-start" style={{ "--float-delay": "-1.3s" } as CSSProperties}>
 						<Avatar id={winner.avatarId} size={120} />
 					</div>
@@ -187,9 +196,13 @@ export function RoundEndOverlay({
 				<div className="float w-full max-w-[70vh]">
 					<div className="w-full aspect-square bg-white border-2 border-ink rotate-[-1.5deg] overflow-hidden grid place-items-center">
 						{src ? (
-							<img src={src} alt={`${winner.name}'s winning drawing`} className="w-full h-full object-contain" />
+							<img
+								src={src}
+								alt={t("round.winningDrawing", { name: winner.name })}
+								className="w-full h-full object-contain"
+							/>
 						) : (
-							<span className="text-muted text-[2vw]">No drawing</span>
+							<span className="text-muted text-[2vw]">{t("common.noDrawing")}</span>
 						)}
 					</div>
 				</div>
@@ -214,6 +227,8 @@ export function ResultsView({
 	snapshots: Record<string, string>;
 	className?: string;
 }) {
+	const { t } = useTranslation();
+	const wordLabel = useWordLabel();
 	const byId = new Map(players.map((p) => [p.id, p]));
 	const naughtyOnes = Object.entries(result.naughtyCounts)
 		.filter(([, n]) => n > 0)
@@ -223,16 +238,19 @@ export function ResultsView({
 	return (
 		<div className={`flex flex-col items-center justify-center gap-[min(1.2vw,2vh)] w-full ${className}`}>
 			<div className="text-center">
-				<p className="text-[min(1.4vw,2.6vh)]">The word was</p>
-				<h2 className="title text-[min(4.4vw,8vh)] max-w-none">{wordLabel(result.wordId)}</h2>
-				{result.jevWins && <p className="title text-[min(2.2vw,4vh)] text-accent-2">Santa wins this one.</p>}
+				<p className="text-[min(1.4vw,2.6vh)]">{t("round.theWordWas")}</p>
+				<div className="flex items-center justify-center gap-[1vw]">
+					<WordPicture wordId={result.wordId} className="h-[min(5vw,9vh)] w-auto" />
+					<h2 className="title text-[min(4.4vw,8vh)] max-w-none">{wordLabel(result.wordId)}</h2>
+				</div>
+				{result.jevWins && <p className="title text-[min(2.2vw,4vh)] text-accent-2">{t("round.santaWinsThisOne")}</p>}
 			</div>
 			{result.placements.length === 0 ? (
 				<div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-[min(1.2vw,2vh)]">
 					{result.jevWins && (
 						<img src="/art/santa-judge.webp" alt="" className="float h-[min(26vw,46vh)] w-auto min-h-0" />
 					)}
-					<p className="text-[min(2vw,3.4vh)] text-muted">No drawing got anywhere near. Santa is unimpressed.</p>
+					<p className="text-[min(2vw,3.4vh)] text-muted">{t("round.nobodyNear")}</p>
 				</div>
 			) : (
 				<ol className="flex items-end justify-center gap-[2vw]">
@@ -244,9 +262,13 @@ export function ResultsView({
 							<li key={pl.playerId} className={`${order[pl.place]} ${width[pl.place]} flex flex-col gap-[0.5vw]`}>
 								<div className="relative w-full aspect-square bg-white border-2 border-ink overflow-hidden grid place-items-center">
 									{src ? (
-										<img src={src} alt={`${p?.name ?? "Player"}'s drawing`} className="w-full h-full object-contain" />
+										<img
+											src={src}
+											alt={t("common.drawingOf", { name: p?.name ?? "?" })}
+											className="w-full h-full object-contain"
+										/>
 									) : (
-										<span className="text-muted text-[1.4vw]">No drawing</span>
+										<span className="text-muted text-[1.4vw]">{t("common.noDrawing")}</span>
 									)}
 									<span
 										className={`caps absolute left-0 top-0 px-[0.6vw] py-[0.3vw] text-[2vw] border-r-2 border-b-2 border-ink ${pl.place === 1 ? "bg-accent" : "bg-paper"}`}
@@ -260,7 +282,8 @@ export function ResultsView({
 									<span className="caps text-[min(1.6vw,3vh)] ml-auto tabular-nums">+{pl.points}</span>
 								</div>
 								<p className="text-[min(1vw,1.9vh)] text-muted tabular-nums whitespace-nowrap overflow-hidden text-ellipsis">
-									Best {pct(pl.peakProbability)} · Festive {Math.round(result.festive[pl.playerId] ?? 0)}/{FESTIVE_MAX}
+									{t("round.best", { pct: pct(pl.peakProbability) })} ·{" "}
+									{t("round.festiveShort", { n: Math.round(result.festive[pl.playerId] ?? 0), max: FESTIVE_MAX })}
 									{flags > 0 && <span className="text-accent-2"> · 🚫 {flags}</span>}
 								</p>
 							</li>
@@ -276,7 +299,7 @@ export function ResultsView({
 			)}
 			{naughtyOnes.length > 0 && (
 				<p className="text-[min(1.1vw,2vh)] bg-accent-2 text-paper px-[1.2vw] py-[0.3vw]">
-					Naughty: {naughtyOnes.map(([id, n]) => `${byId.get(id)?.name ?? "?"} ${n}`).join(", ")}
+					{t("round.naughtyList")} {naughtyOnes.map(([id, n]) => `${byId.get(id)?.name ?? "?"} ${n}`).join(", ")}
 				</p>
 			)}
 		</div>
@@ -294,12 +317,19 @@ export function standings(players: readonly Player[]): Player[] {
  * the content reaches up into the top image's paper and down into the bottom one's.
  */
 export function SantasList({ children, className = "" }: { children: ReactNode; className?: string }) {
+	const { t } = useTranslation();
 	return (
 		<section className={`flex flex-col ${className}`}>
 			<img src="/art/scroll-top.webp" alt="" className="block w-full h-auto shrink-0" />
 			<div className="min-h-0 flex flex-col bg-[url(/art/scroll-paper.webp)] bg-[length:100%_auto] [background-repeat:no-repeat_round] px-[18%]">
 				<div className="relative z-10 min-h-0 flex flex-col gap-[0.5em] -mt-[7%] -mb-[12%]">
-					<h2 className="title text-[1.6em] text-center shrink-0">Santa’s List</h2>
+					{/* One line in every Language: a wrapped title ("La lista de Papá Noel") would push the list into a scroll. */}
+					<h2
+						className="title text-center whitespace-nowrap shrink-0"
+						style={{ fontSize: `${Math.min(1.6, 20 / Math.max(t("round.santasList").length, 1)).toFixed(2)}em` }}
+					>
+						{t("round.santasList")}
+					</h2>
 					{children}
 				</div>
 			</div>
@@ -352,48 +382,99 @@ function winnerNameSize(name: string, winners: number): string {
 	return `${Math.min(max, fit).toFixed(2)}vw`;
 }
 
+/** Medal colours for 1st, 2nd and 3rd: gold, silver, bronze (Screen podium panels, and whole phones). */
+export const MEDAL: Record<number, string> = { 1: "bg-accent", 2: "bg-[#cfd3d8]", 3: "bg-[#d08a4e]" };
+
+/** Game rank: 1 + everyone strictly ahead, so ties share a place. */
+function gameRank(players: readonly Player[], p: Player): number {
+	return 1 + players.filter((q) => q.score > p.score).length;
+}
+
+/** A half-size podium panel on the final page: 2nd (silver) or 3rd (bronze), every Player tied on that place. */
+function PlacePanel({
+	place,
+	players,
+	wins,
+}: {
+	place: 2 | 3;
+	players: readonly Player[];
+	wins: Record<string, number>;
+}) {
+	const { t } = useTranslation();
+	return (
+		<div className={`well ${MEDAL[place]} p-[1.5vw] flex flex-col gap-[0.5vw] min-w-0`}>
+			<p className="caps text-[2.4vw] leading-none">{t("stage.place", { n: place })}</p>
+			{players.map((p) => (
+				<div key={p.id} className="flex items-center gap-[0.8vw] min-w-0">
+					<Avatar id={p.avatarId} size={players.length > 1 ? 40 : 56} />
+					<p className="title truncate" style={{ fontSize: winnerNameSize(p.name, players.length + 1) }}>
+						{p.name}
+					</p>
+					<WinsBadge count={wins[p.id]} className="text-[1.4vw]" />
+				</div>
+			))}
+			<p className="caps text-[1.6vw] tabular-nums">{t("common.points", { n: players[0]?.score ?? 0 })}</p>
+		</div>
+	);
+}
+
 /**
  * Final standings after the last round: the winner on the gold panel (every Player tied on the top score, if any
- * scored), everyone else on Santa's List. `wins`: Game wins per playerId in this Room.
+ * scored), 2nd and 3rd place on half-size silver and bronze panels below it (Players with points only; ties share a
+ * place, so a tie for 1st leaves no 2nd), everyone else on Santa's List. `wins`: Game wins per playerId in this Room.
  */
 export function FinalStandings({ room, wins = {} }: { room: Room; wins?: Record<string, number> }) {
+	const { t } = useTranslation();
 	const rows = standings(room.players);
 	const winnerIds = gameWinners(room.players);
 	const top = rows.filter((p) => winnerIds.includes(p.id));
-	const rest = top.length > 0 ? rows.filter((p) => !winnerIds.includes(p.id)) : rows;
+	const placed = (place: 2 | 3) =>
+		top.length > 0 ? rows.filter((p) => p.score > 0 && gameRank(rows, p) === place) : [];
+	const second = placed(2);
+	const third = placed(3);
+	const onPodium = new Set([...top, ...second, ...third].map((p) => p.id));
+	const rest = rows.filter((p) => !onPodium.has(p.id));
 	const avatar = top.length > 2 ? 64 : top.length > 1 ? 80 : 110;
 	return (
 		<div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-[4vw] w-full max-w-[90vw] items-center">
 			{top.length > 0 ? (
-				<div className="well bg-accent p-[3vw] flex flex-col gap-[1vw]">
-					<p className="text-[1.8vw] font-semibold">
-						{top.length === 1 ? "Game over. The winner is" : "Game over. It’s a tie! The winners are"}
-					</p>
-					{top.map((p) => (
-						<div key={p.id} className="flex items-center gap-[1.5vw] min-w-0">
-							<Avatar id={p.avatarId} size={avatar} />
-							<p className="title truncate" style={{ fontSize: winnerNameSize(p.name, top.length) }}>
-								{p.name}
-							</p>
-							<WinsBadge count={wins[p.id]} className="text-[2.4vw]" />
+				<div className="flex flex-col gap-[1.5vw] min-w-0">
+					<div className="well bg-accent p-[3vw] flex flex-col gap-[1vw]">
+						<p className="text-[1.8vw] font-semibold">
+							{top.length === 1 ? t("round.winnerIs") : t("round.winnersAre")}
+						</p>
+						{top.map((p) => (
+							<div key={p.id} className="flex items-center gap-[1.5vw] min-w-0">
+								<Avatar id={p.avatarId} size={avatar} />
+								<p className="title truncate" style={{ fontSize: winnerNameSize(p.name, top.length) }}>
+									{p.name}
+								</p>
+								<WinsBadge count={wins[p.id]} className="text-[2.4vw]" />
+							</div>
+						))}
+						<p className="caps text-[3vw] tabular-nums">{t("common.points", { n: top[0]?.score ?? 0 })}</p>
+						<p className="text-[1.6vw]">{t("round.merrySanta")}</p>
+					</div>
+					{(second.length > 0 || third.length > 0) && (
+						<div className="grid grid-cols-2 gap-[1.5vw]">
+							{second.length > 0 && <PlacePanel place={2} players={second} wins={wins} />}
+							{third.length > 0 && <PlacePanel place={3} players={third} wins={wins} />}
 						</div>
-					))}
-					<p className="caps text-[3vw] tabular-nums">{top[0]?.score} points</p>
-					<p className="text-[1.6vw]">Merry Christmas from Santa.</p>
+					)}
 				</div>
 			) : (
 				<div className="well bg-accent-2 text-paper p-[3vw] flex flex-col gap-[1vw]">
-					<p className="text-[1.8vw] font-semibold">Game over.</p>
-					<p className="title text-[6vw]">Santa wins</p>
-					<p className="text-[1.6vw]">Nobody scored a point. Merry Christmas anyway.</p>
+					<p className="text-[1.8vw] font-semibold">{t("common.gameOver")}</p>
+					<p className="title text-[6vw]">{t("round.santaWinsGame")}</p>
+					<p className="text-[1.6vw]">{t("round.nobodyScored")}</p>
 				</div>
 			)}
 			{rest.length > 0 && (
 				<SantasList className="w-[min(30vw,52vh)] justify-self-center text-[2.2vw]">
 					<ol className="min-h-0 overflow-y-auto flex flex-col gap-[0.8vw]">
-						{rest.map((p, i) => (
+						{rest.map((p) => (
 							<li key={p.id} className="flex items-center gap-[0.8vw]">
-								<span className="caps text-[1.8vw] w-[2.2vw] text-right tabular-nums">{i + top.length + 1}</span>
+								<span className="caps text-[1.8vw] w-[2.2vw] text-right tabular-nums">{gameRank(rows, p)}</span>
 								<Avatar id={p.avatarId} size={40} />
 								<span className="text-[1.5vw] font-semibold truncate flex-1">{p.name}</span>
 								<WinsBadge count={wins[p.id]} className="text-[1.2vw]" />

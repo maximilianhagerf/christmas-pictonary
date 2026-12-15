@@ -19,6 +19,8 @@ The hackathon "Carnival" look put the same hard ink shadow on buttons, drawing t
 - Adding a shadow to something that isn't a button, or a text link, breaks the one cue guests rely on: make it a Button or make it flat.
 - Tune motion in one place (`index.css`: `--float-duration`, `float-bob`, `float-sway`, `band-drift`, `garland-slide`, `pop-in`); don't give an element its own animation. A new moving thing either joins the float or is a one-time entrance.
 - Art (`client/public/art/`) was generated to a shared style brief: flat vector, thick ink outline, the palette above, no text, transparent background. New art should follow it. Avatars are original Christmas character faces only (no Santa: he is the opponent), each on a flat palette circle, legible at 24 px.
+- Word pictures (`client/public/words/<wordId>.webp`, 512 px) follow the same brief, plus: one object, simple enough to copy with a finger in 60 seconds, and never any letters or numbers (a copied letter would get the Player called naughty). Santa may appear here: he is a Word, not an avatar.
+- Language flags are drawn inline (emoji flags show as letters on Windows), 3:2 with an ink border, always inside a Button with the Language's own name under it.
 
 ## Considered options
 

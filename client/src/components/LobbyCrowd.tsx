@@ -1,5 +1,6 @@
 import type { Player } from "@xmas/shared";
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Avatar } from "./Avatar";
 import { WinsBadge } from "./HostPanels";
 
@@ -112,6 +113,7 @@ export function LobbyCrowd({ players, wins }: { players: readonly Player[]; wins
 		return () => ro.disconnect();
 	}, [players]);
 
+	const { t } = useTranslation();
 	return (
 		<ul ref={area} className="relative w-full flex-1 min-h-0" style={{ "--crowd-scale": scale } as CSSProperties}>
 			{players.map((p, i) => {
@@ -131,7 +133,7 @@ export function LobbyCrowd({ players, wins }: { players: readonly Player[]; wins
 									className="bubble pop-in text-[calc(min(1.4vw,2.5vh)*var(--crowd-scale))] flex items-center gap-[0.35em]"
 									style={{ "--pop-delay": "150ms" } as CSSProperties}
 								>
-									<span>I'm {p.name}!</span>
+									<span>{t("screen.imName", { name: p.name })}</span>
 									<WinsBadge count={wins[p.id]} />
 								</p>
 								<div className="pop-in">

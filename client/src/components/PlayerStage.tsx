@@ -2,7 +2,7 @@
  * Main area of the Player device once joined, by room phase:
  * - lobby: waiting for the host to start; tap an avatar to switch to it.
  * - round (countdown): the 3-2-1 Countdown, Word hidden.
- * - round (drawing): Word + countdown, canvas (fresh per round, restored after a Reconnect), Santa's guess, and a
+ * - round (drawing): Word centered, below it the Word picture (left, tap: bigger) and countdown (right), canvas (fresh per round, restored after a Reconnect), Santa's guess, and a
  *   two-tap **Clear** (first tap arms it: red "Sure?"; second tap wipes the canvas).
  * - round (late joiner, `waiting`): watcher state until the next round.
  * - round (ended): canvas frozen, who won / "Santa wins".
@@ -11,23 +11,27 @@
  */
 import type { AvatarId, Player, Room } from "@xmas/shared";
 import { type ReactNode, useEffect, useState } from "react";
-import { pct, wordLabel } from "../format";
+import { useTranslation } from "react-i18next";
+import { pct } from "../format";
+import { useWordLabel } from "../i18n";
 import { AvatarPicker } from "./AvatarPicker";
 import { DrawingCanvas } from "./DrawingCanvas";
 import { GuessLabel } from "./GuessLabel";
-import { CountdownOverlay, RoundTimer } from "./Round";
+import { CountdownOverlay, MEDAL, RoundTimer } from "./Round";
 import { Button } from "./ui";
+import { WordPictureButton } from "./WordPicture";
 
 /** How long an armed Clear waits for the second tap. */
 const CLEAR_ARM_MS = 3000;
 
 /** Two-tap Clear: first tap turns it red ("Sure?"), a second tap within `CLEAR_ARM_MS` calls `onClear`. */
 function ClearButton({ onClear, disabled }: { onClear: () => void; disabled: boolean }) {
+	const { t } = useTranslation();
 	const [armed, setArmed] = useState(false);
 	useEffect(() => {
 		if (!armed) return;
-		const t = setTimeout(() => setArmed(false), CLEAR_ARM_MS);
-		return () => clearTimeout(t);
+		const timer = setTimeout(() => setArmed(false), CLEAR_ARM_MS);
+		return () => clearTimeout(timer);
 	}, [armed]);
 	return (
 		<Button
@@ -41,13 +45,10 @@ function ClearButton({ onClear, disabled }: { onClear: () => void; disabled: boo
 				onClear();
 			}}
 		>
-			{armed ? "Sure?" : "Clear"}
+			{armed ? t("stage.sure") : t("stage.clear")}
 		</Button>
 	);
 }
-
-/** Medal colours for 1st, 2nd and 3rd: gold, silver, bronze. Shown as the whole phone's background. */
-const MEDAL: Record<number, string> = { 1: "bg-accent", 2: "bg-[#cfd3d8]", 3: "bg-[#d08a4e]" };
 
 /**
  * Medal background class for my phone right after a Round (my podium place) or at the final (my Game rank; ties
@@ -63,19 +64,23 @@ export function medalBackground(room: Room | null, me: Player | undefined): stri
 	return null;
 }
 
-/** Big place ("1st", "12th"). The medal colour is the page background (see `medalBackground`), not drawn here. */
+/** Big place in the current Language ("1st", "1:a", "1.º"). The medal colour is the page background (see `medalBackground`). */
 function Place({ n }: { n: number }) {
+	const { t } = useTranslation();
+	const medal = [undefined, t("stage.gold"), t("stage.silver"), t("stage.bronze")][n];
 	return (
-		<p className="caps text-8xl tabular-nums" title={["", "Gold", "Silver", "Bronze"][n]}>
-			{ordinal(n)}
+		<p className="caps text-8xl tabular-nums" title={medal}>
+			{t("stage.place", { n })}
 		</p>
 	);
 }
 
-/** "1st", "2nd", "3rd", "4th"… */
-function ordinal(n: number): string {
-	const suffix = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
-	return `${n}${suffix}`;
+/**
+ * Font size of the Word on the phone: the usual 3rem, shrunk for long labels ("Hombrecito de jengibre") so the whole
+ * Word fits on its row instead of being cut off.
+ */
+function phoneWordSize(label: string): string {
+	return `min(3rem, ${(190 / Math.max(label.length, 1)).toFixed(2)}vw)`;
 }
 
 /** Centered message area for non-drawing states: plain page background, no panel (white is for the canvas). */
@@ -112,6 +117,8 @@ export function PlayerStage({
 	onChooseAvatar: (id: AvatarId) => void;
 	className?: string;
 }) {
+	const { t } = useTranslation();
+	const wordLabel = useWordLabel();
 	const round = room?.round ?? null;
 	/** Bumped by Clear; reset with each fresh canvas (it is keyed per Round). */
 	const [clears, setClears] = useState(0);
@@ -119,8 +126,8 @@ export function PlayerStage({
 	if (room?.phase === "round" && round && me?.waiting) {
 		return (
 			<Card className={className}>
-				<h2 className="title text-5xl">Round {round.number} is on</h2>
-				<p>Watch the big screen. You join next round.</p>
+				<h2 className="title text-5xl">{t("stage.roundOn", { n: round.number })}</h2>
+				<p>{t("stage.watchScreen")}</p>
 				<RoundTimer round={round} className="text-5xl" />
 			</Card>
 		);
@@ -133,8 +140,14 @@ export function PlayerStage({
 		const winner = round.winnerId ? room.players.find((p) => p.id === round.winnerId) : undefined;
 		return (
 			<>
-				<div className={`${className} flex items-center justify-between gap-3`}>
-					<p className="title text-5xl truncate min-w-0">{wordLabel(round.wordId)}</p>
+				<p
+					className={`${className} title text-5xl text-center whitespace-nowrap`}
+					style={{ fontSize: phoneWordSize(wordLabel(round.wordId)) }}
+				>
+					{wordLabel(round.wordId)}
+				</p>
+				<div className={`${className} flex items-center justify-between gap-3 -mt-2`}>
+					<WordPictureButton wordId={round.wordId} />
 					<RoundTimer round={round} className="text-4xl" />
 				</div>
 				<div className={className}>
@@ -154,10 +167,10 @@ export function PlayerStage({
 						{ended ? (
 							winner ? (
 								<strong className="caps text-2xl">
-									{winner.id === me?.id ? "You won the round." : `${winner.name} won.`}
+									{winner.id === me?.id ? t("stage.youWon") : t("stage.playerWon", { name: winner.name })}
 								</strong>
 							) : (
-								<strong className="caps text-2xl">Santa wins.</strong>
+								<strong className="caps text-2xl">{t("common.santaWins")}</strong>
 							)
 						) : (
 							<GuessLabel guess={me?.lastGuess} compact />
@@ -175,21 +188,23 @@ export function PlayerStage({
 		return (
 			<Card className={className}>
 				<p>
-					Round {r.number}. It was a <strong>{wordLabel(r.wordId)}</strong>.
+					{t("stage.roundWord", { n: r.number })} <strong>{wordLabel(r.wordId)}</strong>
 				</p>
 				{mine ? (
 					<>
 						<Place n={mine.place} />
-						<p className="caps text-3xl tabular-nums">+{mine.points} points</p>
-						<p className="text-muted">Best guess {pct(mine.peakProbability)}</p>
+						<p className="caps text-3xl tabular-nums">{t("stage.gained", { n: mine.points })}</p>
+						<p className="text-muted">{t("stage.bestGuess", { pct: pct(mine.peakProbability) })}</p>
 					</>
 				) : (
-					<p className="title text-5xl">{r.jevWins ? "Santa wins." : "No podium this time."}</p>
+					<p className="title text-5xl">{r.jevWins ? t("common.santaWins") : t("stage.noPodium")}</p>
 				)}
 				{(r.naughtyCounts[me?.id ?? ""] ?? 0) > 0 && (
-					<p className="text-accent-2 font-semibold">On the naughty list {r.naughtyCounts[me?.id ?? ""]} times</p>
+					<p className="text-accent-2 font-semibold">
+						{t("stage.naughtyTimes", { n: r.naughtyCounts[me?.id ?? ""] ?? 0 })}
+					</p>
 				)}
-				<p className="text-sm text-muted mt-4">Waiting for the next round…</p>
+				<p className="text-sm text-muted mt-4">{t("stage.waitingNext")}</p>
 			</Card>
 		);
 	}
@@ -199,21 +214,21 @@ export function PlayerStage({
 		const rank = me ? 1 + room.players.filter((p) => p.score > me.score).length : 0;
 		return (
 			<Card className={className}>
-				<h2 className="title text-5xl">Game over</h2>
+				<h2 className="title text-5xl">{t("common.gameOver")}</h2>
 				{rank > 0 && <Place n={rank} />}
-				<p className="caps text-3xl tabular-nums">{me?.score ?? 0} points</p>
-				<p>Merry Christmas.</p>
+				<p className="caps text-3xl tabular-nums">{t("common.points", { n: me?.score ?? 0 })}</p>
+				<p>{t("stage.merry")}</p>
 			</Card>
 		);
 	}
 
 	return (
 		<Card className={className}>
-			<h2 className="title text-6xl">You’re in</h2>
-			<p>Waiting for the host to start the round…</p>
+			<h2 className="title text-6xl">{t("stage.youreIn")}</h2>
+			<p>{t("stage.waitingHost")}</p>
 			{me && room && (
 				<div className="mt-4 flex flex-col gap-2">
-					<p className="text-sm text-muted">Tap to change your avatar</p>
+					<p className="text-sm text-muted">{t("stage.changeAvatar")}</p>
 					<AvatarPicker
 						selected={me.avatarId}
 						taken={room.players.map((p) => p.avatarId)}
