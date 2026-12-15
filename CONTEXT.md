@@ -1,4 +1,4 @@
-# Christmas Pictionary against Santa
+# Pic-ho-ho-nary
 
 A party drawing game: everyone draws the same Christmas Word on their phone while an AI judge guesses from live snapshots.
 
@@ -87,3 +87,14 @@ _Avoid_: cheater, cheating (Players are never called cheaters); using "naughty" 
 **Leaderboard**:
 Total scores, shown beside the podium on the Screen between Rounds only. Players see it titled "Santa's List", drawn as a scroll.
 _Avoid_: Santa's List (the on-screen title, not the term)
+
+**Judge budget**:
+The most the Judge may cost per day (UTC), across every Room. Once spent, Games already running finish, but no new Game starts until the next day; Players see "Santa is sleeping".
+_Avoid_: quota, rate limit (that is about Rooms per person)
+
+**Privacy page**:
+The page telling Players and hosts what the game keeps on their device, what the server holds while a Room lives, and that drawings go to the Judge's provider. There is no cookie banner: nothing is stored beyond what the game needs to work.
+
+**Pic-ho-ho-nary**:
+The game's name, the same in every Language, with a subtitle in the Player's Language ("Can Santa guess your drawing?"). Fallback if the name has to go: Picture Ho Ho.
+_Avoid_: Christmas Pictionary (the old name)
