@@ -6,3 +6,4 @@ dist/
 sketch-test/images/
 *.log
 .DS_Store
+.playwright-cli/
