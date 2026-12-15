@@ -4,6 +4,7 @@ import { Button } from "./components/ui";
 import { languageFor, showLanguage } from "./i18n";
 import { navigate, useRoute } from "./router";
 import { Join } from "./views/Join";
+import { PrivacyLink, PrivacyPage } from "./views/Privacy";
 import { Screen } from "./views/Screen";
 
 /** Dev-only design preview; `import.meta.env.DEV` is false in the build, so these chunks are never emitted. */
@@ -49,6 +50,7 @@ export function Landing() {
 							</Button>
 						</div>
 						<p className="text-lg lg:text-xl text-balance text-surface/85">{t("landing.hint")}</p>
+						<PrivacyLink className="text-base text-surface/70" />
 					</div>
 					<div className="hidden lg:block">
 						<img
@@ -64,7 +66,7 @@ export function Landing() {
 	);
 }
 
-/** Root: picks the view from the URL (`/`, `/screen`, `/join`, `/join/<CODE>`, dev: `/preview`). */
+/** Root: picks the view from the URL (`/`, `/screen`, `/join`, `/join/<CODE>`, `/privacy`, dev: `/preview`). */
 export function App() {
 	const route = useRoute();
 	// The Screen and a phone keep their own Language: switch when the route moves between them (the preview sets its own).
@@ -86,6 +88,7 @@ export function App() {
 			</Suspense>
 		);
 	if (route.name === "screen") return <Screen />;
+	if (route.name === "privacy") return <PrivacyPage />;
 	if (route.name === "join") return <Join key={route.code} initialCode={route.code} />;
 	return <Landing />;
 }

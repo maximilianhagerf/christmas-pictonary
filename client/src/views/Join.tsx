@@ -27,6 +27,7 @@ import { browserLanguage, storedLanguage, useLanguage } from "../i18n";
 import { readRemembered, saveRemembered } from "../remember";
 import { navigate } from "../router";
 import { type SocketStatus, useGameSocket } from "../ws";
+import { PrivacyLink } from "./Privacy";
 
 /** localStorage key holding the Player session (`{ code, token, playerId }`) for later reconnect. */
 export const PLAYER_SESSION_KEY = "xmas.player";
@@ -568,6 +569,7 @@ export function JoinFormView({
 						{error}
 					</p>
 				)}
+				<PrivacyLink className="self-center text-sm text-muted" />
 			</div>
 			{scanning && (
 				<QrScan

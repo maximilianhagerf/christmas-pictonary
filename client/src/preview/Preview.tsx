@@ -11,6 +11,7 @@ import type { GalleryItem } from "../components/HostPanels";
 import { LanguagePage } from "../components/LanguagePicker";
 import { asLanguage, LANGUAGE_NAMES, showLanguage } from "../i18n";
 import { JoinedView, JoinFormView } from "../views/Join";
+import { PrivacyPage } from "../views/Privacy";
 import { type ScreenPanel, ScreenView } from "../views/Screen";
 import {
 	CODE,
@@ -67,6 +68,7 @@ const FRAMES: readonly FrameDef[] = [
 	{ id: "p-final-2nd", label: "Final, 2nd", device: "phone" },
 	{ id: "p-final-3rd", label: "Final, 3rd", device: "phone" },
 	{ id: "p-offline", label: "Connection lost", device: "phone" },
+	{ id: "p-privacy", label: "Privacy", device: "phone" },
 ];
 
 const SIZE: Record<Device, { w: number; h: number; scale: number }> = {
@@ -252,6 +254,7 @@ export function PreviewFrame() {
 
 	if (id === "landing") return <Landing />;
 	if (id === "p-language") return <LanguagePage suggested={lang} onPick={noop} />;
+	if (id === "p-privacy") return <PrivacyPage />;
 	// The gallery modal opens on mount, so wait for its drawings.
 	if (galleryFrame && !gallery) return null;
 	if (!phone)

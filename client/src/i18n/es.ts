@@ -156,4 +156,28 @@ export const es: Messages = {
 		newRoomBody:
 			"Todos salen y tienen que escanear el código nuevo. Se borran los puntos, las victorias y la galería. ¿Quieren los mismos jugadores? Usen “Jugar otra vez” al final del juego.",
 	},
+	privacy: {
+		link: "Privacidad",
+		title: "Privacidad",
+		updated: "Última actualización: 15 de diciembre de 2026",
+		introH: "Sin cookies, sin rastreo",
+		intro:
+			"Pic-ho-ho-nary es un juego de fiesta de {owner}. No hay cuentas, anuncios, analíticas ni cookies de rastreo. Solo guardamos lo que el juego necesita para funcionar.",
+		deviceH: "En tu dispositivo",
+		device:
+			"Tu celular recuerda tu idioma, tu último nombre y avatar (para que el formulario ya esté lleno) y un código para volver al juego si se corta la conexión. La pantalla también recuerda su idioma, los juegos ganados en su sala y los dibujos del juego actual para la galería. Todo queda en tu navegador: si borras los datos del sitio, desaparece.",
+		serverH: "En nuestro servidor",
+		server:
+			"Mientras una sala está abierta, el servidor guarda su código y los nombres, avatares, puntos y últimos dibujos de los jugadores, solo en memoria. Todo se borra cuando la sala se cierra (tras una hora sin actividad) o el servidor se reinicia. Los registros del servidor anotan cuándo adivinó Papá Noel y cuánto tardó, nunca nombres ni dibujos. El juego corre en Hetzner, en la UE, detrás de Cloudflare, que ve tu dirección IP para entregar el sitio y protegerlo de ataques.",
+		judgeH: "Las adivinanzas de Papá Noel",
+		judge:
+			"Para adivinar, cada dibujo (solo la imagen, sin nombre) se envía a TypeSafe AI, Inc. en EE. UU., que opera la IA que responde por Papá Noel. TypeSafe lo trata por cuenta nuestra según las Cláusulas Contractuales Tipo de la UE, no entrena sus modelos con él y lo guarda solo el tiempo necesario. Por eso, no dibujes ni escribas nada personal: ni nombres, ni caras, ni direcciones.",
+		cameraH: "Cámara",
+		camera: "Escanear el código QR usa tu cámara. La imagen se lee en tu celular y nunca sale de él.",
+		kidsH: "Niños",
+		kids: "El juego está pensado para que lo dirija un adulto. Los menores de 13 años deberían jugar con un padre, madre o tutor presente.",
+		rightsH: "Tus derechos",
+		rights:
+			"Usamos estos datos solo para el juego que elegiste jugar (RGPD art. 6.1 b y f). Para saber qué guardamos sobre ti, pedir que lo borremos u oponerte, escribe a {email}. Como no guardamos nada después de cerrar una sala, normalmente no queda nada que entregar. También puedes reclamar ante tu autoridad de protección de datos (en Suecia: IMY).",
+	},
 };

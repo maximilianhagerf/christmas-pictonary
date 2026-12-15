@@ -1,17 +1,19 @@
 /** Tiny pushState router: no dependency, just `location.pathname`. */
 import { useEffect, useState } from "react";
 
-/** Client routes. `/join/<CODE>` pre-fills the code (QR target). `/preview*` is the dev-only design preview. */
+/** Client routes. `/join/<CODE>` pre-fills the code (QR target). `/privacy`: the Privacy page. `/preview*` is the dev-only design preview. */
 export type Route =
 	| { name: "landing" }
 	| { name: "screen" }
 	| { name: "join"; code: string }
+	| { name: "privacy" }
 	| { name: "preview" }
 	| { name: "preview-frame" };
 
 /** Parse a pathname into a Route. Unknown paths fall back to landing. */
 export function parseRoute(pathname: string): Route {
 	if (pathname === "/screen") return { name: "screen" };
+	if (pathname === "/privacy") return { name: "privacy" };
 	if (pathname === "/preview") return { name: "preview" };
 	if (pathname === "/preview/frame") return { name: "preview-frame" };
 	const m = pathname.match(/^\/join(?:\/([A-Za-z]{0,4}))?\/?$/);

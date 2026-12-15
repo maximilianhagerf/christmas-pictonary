@@ -155,6 +155,30 @@ export const en = {
 		newRoomBody:
 			"Everyone is removed and has to scan the new code. Scores, Game wins and the gallery are cleared. Want the same players? Use “Play again” at the end of the Game.",
 	},
+	privacy: {
+		link: "Privacy",
+		title: "Privacy",
+		updated: "Last updated 15 December 2026",
+		introH: "No cookies, no tracking",
+		intro:
+			"Pic-ho-ho-nary is a party game by {owner}. There are no accounts, ads, analytics or tracking cookies. We only keep what the game needs to work.",
+		deviceH: "On your device",
+		device:
+			"Your phone remembers your Language, your last name and Avatar (so the join form is filled in) and a code that lets you rejoin a game if the connection drops. The Screen also remembers its Language, the Game wins in its Room and the drawings of the current Game for the gallery. This stays in your browser: clearing the site's data removes it.",
+		serverH: "On our server",
+		server:
+			"While a Room is open, the server holds its code and the Players' names, Avatars, scores and latest drawings, in memory only. It is all gone when the Room closes (after an hour without activity) or the server restarts. Server logs record when Santa guessed and how long it took, never names or drawings. The game runs on Hetzner in the EU, behind Cloudflare, which sees your IP address to deliver the site and protect it from attacks.",
+		judgeH: "Santa's guesses",
+		judge:
+			"To guess, each drawing (only the picture, no name) is sent to TypeSafe AI, Inc. in the USA, which runs the AI that answers for Santa. TypeSafe handles it on our behalf under the EU Standard Contractual Clauses, does not train its models on it, and keeps it only as long as it needs to. So please don't draw or write anything personal: no names, faces or addresses.",
+		cameraH: "Camera",
+		camera: "Scanning the join QR code uses your camera. The picture is read on your phone and never leaves it.",
+		kidsH: "Children",
+		kids: "The game is meant to be run by an adult host. Children under 13 should play with a parent or guardian there.",
+		rightsH: "Your rights",
+		rights:
+			"We use this data only to run the game you asked to play (GDPR art. 6(1)(b) and (f)). To ask what we hold about you, have it deleted or object, email {email}. As we keep nothing after a Room closes, there is usually nothing left to hand over. You can also complain to your data protection authority (in Sweden: IMY).",
+	},
 } as const;
 
 /** Same shape as `en`, every leaf a string: what `sv.ts` and `es.ts` must fill in. */

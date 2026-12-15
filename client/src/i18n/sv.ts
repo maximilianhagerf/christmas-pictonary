@@ -152,4 +152,28 @@ export const sv: Messages = {
 		newRoomBody:
 			"Alla tas bort och måste skanna den nya koden. Poäng, vinster och galleriet rensas. Vill ni ha samma spelare? Välj ”Spela igen” när spelet är slut.",
 	},
+	privacy: {
+		link: "Integritet",
+		title: "Integritet",
+		updated: "Senast uppdaterad 15 december 2026",
+		introH: "Inga kakor, ingen spårning",
+		intro:
+			"Pic-ho-ho-nary är ett festspel av {owner}. Det finns inga konton, annonser, analysverktyg eller spårningskakor. Vi sparar bara det spelet behöver för att fungera.",
+		deviceH: "På din enhet",
+		device:
+			"Din mobil kommer ihåg ditt språk, ditt senaste namn och din avatar (så att formuläret är ifyllt) och en kod som låter dig komma tillbaka till spelet om anslutningen bryts. Skärmen kommer också ihåg sitt språk, vinsterna i sitt rum och teckningarna från det pågående spelet till galleriet. Allt stannar i din webbläsare: rensar du webbplatsens data försvinner det.",
+		serverH: "På vår server",
+		server:
+			"Medan ett rum är öppet har servern rummets kod och spelarnas namn, avatarer, poäng och senaste teckningar, bara i minnet. Allt försvinner när rummet stängs (efter en timme utan aktivitet) eller servern startas om. Serverns loggar visar när Tomten gissade och hur lång tid det tog, aldrig namn eller teckningar. Spelet körs hos Hetzner i EU, bakom Cloudflare, som ser din IP-adress för att leverera sidan och skydda den mot attacker.",
+		judgeH: "Tomtens gissningar",
+		judge:
+			"För att gissa skickas varje teckning (bara bilden, inget namn) till TypeSafe AI, Inc. i USA, som kör den AI som svarar åt Tomten. TypeSafe hanterar den för vår räkning enligt EU:s standardavtalsklausuler, tränar inte sina modeller på den och sparar den bara så länge som behövs. Rita eller skriv därför inget personligt: inga namn, ansikten eller adresser.",
+		cameraH: "Kamera",
+		camera: "När du skannar QR-koden används kameran. Bilden läses i din mobil och lämnar den aldrig.",
+		kidsH: "Barn",
+		kids: "Spelet är tänkt att ledas av en vuxen värd. Barn under 13 bör spela med en förälder eller vårdnadshavare närvarande.",
+		rightsH: "Dina rättigheter",
+		rights:
+			"Vi använder uppgifterna bara för att köra spelet du valt att spela (GDPR art. 6.1 b och f). Vill du veta vad vi har om dig, få det raderat eller invända, mejla {email}. Eftersom vi inte sparar något efter att ett rum stängts finns det oftast inget kvar att lämna ut. Du kan också klaga hos Integritetsskyddsmyndigheten (IMY).",
+	},
 };
