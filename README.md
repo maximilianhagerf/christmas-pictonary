@@ -1,4 +1,4 @@
-# 🎄 Christmas Pictionary vs Jev
+# 🎄 Pic-ho-ho-nary
 
 Hosted multiplayer drawing game: everyone draws the same Christmas Word, Jev (TypeSafe AI) judges every snapshot in one fast pass.
 

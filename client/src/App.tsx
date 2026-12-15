@@ -33,10 +33,11 @@ export function Landing() {
 							alt=""
 							className="float lg:hidden w-full h-[min(30vh,240px)] object-contain"
 						/>
-						<h1 className="title text-6xl sm:text-7xl lg:text-8xl max-w-none">
-							{t("landing.title")}
-							<span className="block mt-2 text-3xl sm:text-4xl lg:text-5xl text-accent-2 [-webkit-text-stroke:0.14em_var(--color-paper)] [paint-order:stroke_fill]">
-								{t("landing.against")}
+						<h1 className="title text-5xl sm:text-7xl lg:text-8xl max-w-none">
+							{/* One line: the name's hyphens are not break points. */}
+							<span className="whitespace-nowrap">{t("landing.title")}</span>
+							<span className="block mt-2 text-2xl sm:text-4xl lg:text-5xl text-accent-2 [-webkit-text-stroke:0.14em_var(--color-paper)] [paint-order:stroke_fill]">
+								{t("landing.subtitle")}
 							</span>
 						</h1>
 						<div className="flex flex-col items-stretch gap-5 w-full max-w-sm mx-auto">

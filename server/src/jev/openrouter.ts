@@ -89,7 +89,7 @@ export function createOpenRouterJev(opts: OpenRouterJevOptions): JevClient {
 				headers: {
 					Authorization: `Bearer ${opts.apiKey}`,
 					"Content-Type": "application/json",
-					"X-Title": "Christmas Pictionary",
+					"X-Title": "Pic-ho-ho-nary",
 				},
 				body: JSON.stringify(buildOpenRouterRequest(model, image, type)),
 				signal,

@@ -376,7 +376,7 @@ export function ScreenView({
 				<section className="bg-accent-2 text-paper flex flex-col items-center justify-center gap-[min(1.4vw,2vh)] px-[3vw] py-[min(1.5vw,2vh)] text-center min-h-0">
 					<p className="title text-[min(3.4vw,6vh)] leading-[1.05] max-w-none">
 						{t("landing.title")}
-						<span className="block text-[0.6em] text-ink">{t("landing.against")}</span>
+						<span className="block text-[0.6em] text-ink">{t("landing.subtitle")}</span>
 					</p>
 					<h1 className="title text-[min(2.4vw,4.2vh)] max-w-none">{t("screen.scanToJoin")}</h1>
 					{/* QR spans exactly the room code's width: the code sizes the column, the QR fills it. */}

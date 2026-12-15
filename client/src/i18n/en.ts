@@ -29,8 +29,8 @@ export const en = {
 		safe: "Your drawing and points are safe.",
 	},
 	landing: {
-		title: "Christmas Pictionary",
-		against: "against Santa",
+		title: "Pic-ho-ho-nary",
+		subtitle: "Can Santa guess your drawing?",
 		join: "Join",
 		create: "Create",
 		hint: "Create on the projector laptop. Join on your phone.",

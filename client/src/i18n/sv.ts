@@ -26,8 +26,8 @@ export const sv: Messages = {
 		safe: "Din teckning och dina poäng är kvar.",
 	},
 	landing: {
-		title: "Jul-Pictionary",
-		against: "mot Tomten",
+		title: "Pic-ho-ho-nary",
+		subtitle: "Kan Tomten gissa din teckning?",
 		join: "Gå med",
 		create: "Skapa",
 		hint: "Skapa på datorn vid projektorn. Gå med på mobilen.",

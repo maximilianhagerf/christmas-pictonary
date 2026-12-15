@@ -29,8 +29,8 @@ export const es: Messages = {
 		safe: "Tu dibujo y tus puntos están a salvo.",
 	},
 	landing: {
-		title: "Pictionary navideño",
-		against: "contra Papá Noel",
+		title: "Pic-ho-ho-nary",
+		subtitle: "¿Adivinará Papá Noel tu dibujo?",
 		join: "Unirse",
 		create: "Crear",
 		hint: "Crea la sala en la computadora del proyector. Únete desde tu celular.",

@@ -40,9 +40,9 @@ export interface AppOptions {
 	scheduler?: Partial<Pick<SchedulerOptions, "log" | "timeoutMs" | "backoffMs" | "timers">>;
 }
 
-const PLACEHOLDER = `<!doctype html><html><head><meta charset="utf-8"><title>Christmas Pictionary vs Jev</title></head>
+const PLACEHOLDER = `<!doctype html><html><head><meta charset="utf-8"><title>Pic-ho-ho-nary</title></head>
 <body style="font-family:sans-serif;text-align:center;padding:4rem;background:#14532d;color:white">
-<h1>🎄 Christmas Pictionary vs Jev</h1><p>Server up. Client not built yet (run <code>bun run build</code>, or use the Vite dev server).</p></body></html>`;
+<h1>🎄 Pic-ho-ho-nary</h1><p>Server up. Client not built yet (run <code>bun run build</code>, or use the Vite dev server).</p></body></html>`;
 
 const roomTopic = (code: string) => `room:${code}`;
 const screenTopic = (code: string) => `screen:${code}`;
