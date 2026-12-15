@@ -1,4 +1,4 @@
-import type { Room } from "@xmas/shared";
+import type { ErrorCode, Room } from "@xmas/shared";
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { copyText } from "../clipboard";
@@ -22,12 +22,19 @@ import { Button, GalleryIcon, InfoIcon, TopBand } from "../components/ui";
 import { WordPicture } from "../components/WordPicture";
 import { pruneGallery, saveDrawing } from "../gallery";
 import { useGameWins } from "../gameWins";
-import { useWordLabel } from "../i18n";
+import i18n, { useWordLabel } from "../i18n";
 import { shareOrigin } from "../origin";
 import { type SocketStatus, useGameSocket } from "../ws";
 
 /** How long "Link copied" replaces the join link line. */
 const COPIED_MS = 2000;
+
+/** Server errors the host should read in the Screen's Language (the rest show the server's English message). */
+const SERVER_ERROR_TEXT: Partial<Record<ErrorCode, "error.santaAsleep" | "error.serverBusy" | "error.rateLimited">> = {
+	santa_asleep: "error.santaAsleep",
+	server_busy: "error.serverBusy",
+	rate_limited: "error.rateLimited",
+};
 
 /** localStorage key holding the host session (`{ code, token }`) for later reconnect. */
 export const SCREEN_SESSION_KEY = "xmas.screen";
@@ -89,7 +96,8 @@ export function Screen() {
 			} else if (msg.type === "naughty") {
 				flash(msg.playerId);
 			} else if (msg.type === "error") {
-				setError(msg.message);
+				const key = SERVER_ERROR_TEXT[msg.code];
+				setError(key ? i18n.t(key) : msg.message);
 			}
 		},
 	});

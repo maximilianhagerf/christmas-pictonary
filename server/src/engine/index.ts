@@ -9,6 +9,7 @@
  * re-binds a new connection to the same host / Player. Players are never removed while the room lives.
  * Guesses are tagged with the round they were drawn in; a late answer for an earlier round only updates stats.
  * Play again: after the last round the host starts a new Game in the same Room (same Players, scores reset).
+ * Limits: at most `maxRooms` Rooms at once; past the daily Judge budget a new Game can't start (ADR-0008).
  */
 import {
 	type AvatarId,
@@ -87,6 +88,12 @@ export type EngineState = {
 	recentWords: WordId[];
 	/** Countdown length before each Round's drawing; COUNTDOWN_MS unless a test shortens it. */
 	countdownMs: number;
+	/** Most Rooms alive at once; a new one past it gets `server_busy`. */
+	maxRooms: number;
+	/** Judge budget in USD per UTC day (ADR-0008); `null` = no limit. */
+	judgeDailyUsd: number | null;
+	/** Estimated Judge spend on `day` (UTC `YYYY-MM-DD`), across every Room with a real Judge. Lost on a restart. */
+	judgeSpend: { day: string; usd: number };
 };
 
 /** How many recent Words (all Rooms) a new Round avoids when it can: about the last three Games. */
@@ -124,9 +131,36 @@ export type Outbound = { to: Target; message: ServerMessage };
 /** Result of one engine step. `closedRooms`: rooms removed this step (unsubscribe their sockets). */
 export type StepResult = { state: EngineState; out: Outbound[]; closedRooms: string[] };
 
-/** Fresh engine state with no rooms. */
-export function initialState(opts: { countdownMs?: number } = {}): EngineState {
-	return { rooms: {}, connRooms: {}, recentWords: [], countdownMs: opts.countdownMs ?? COUNTDOWN_MS };
+/** Fresh engine state with no rooms. No `maxRooms` / `judgeDailyUsd` = no limit. */
+export function initialState(
+	opts: { countdownMs?: number; maxRooms?: number; judgeDailyUsd?: number | null } = {},
+): EngineState {
+	return {
+		rooms: {},
+		connRooms: {},
+		recentWords: [],
+		countdownMs: opts.countdownMs ?? COUNTDOWN_MS,
+		maxRooms: opts.maxRooms ?? Number.POSITIVE_INFINITY,
+		judgeDailyUsd: opts.judgeDailyUsd ?? null,
+		judgeSpend: { day: "", usd: 0 },
+	};
+}
+
+/** UTC day of `now`, `YYYY-MM-DD`. */
+function utcDay(now: number): string {
+	return new Date(now).toISOString().slice(0, 10);
+}
+
+/** Estimated USD spent on the Judge so far on `now`'s UTC day. */
+export function judgeSpentToday(state: EngineState, now: number): number {
+	return state.judgeSpend.day === utcDay(now) ? state.judgeSpend.usd : 0;
+}
+
+/** Live Rooms and how many are mid-Game (a Round played or running), for `/health`. */
+export function roomCounts(state: EngineState): { rooms: number; gamesInProgress: number } {
+	const rooms = Object.values(state.rooms);
+	const playing = rooms.filter((e) => e.room.phase === "round" || e.room.phase === "results");
+	return { rooms: rooms.length, gamesInProgress: playing.length };
 }
 
 /** Random source in [0, 1). Injected so tests are deterministic. */
@@ -262,6 +296,8 @@ function takenAvatars(room: Room): AvatarId[] {
 
 function createRoom(ctx: Ctx, connId: string, judge: JudgeKind) {
 	if (ctx.state.connRooms[connId]) return ctx.error(connId, "bad_state", "already in a room");
+	if (Object.keys(ctx.state.rooms).length >= ctx.state.maxRooms)
+		return ctx.error(connId, "server_busy", "too many rooms right now");
 	const code = generateCode(ctx);
 	const token = ctx.token();
 	const entry: RoomEntry = {
@@ -450,6 +486,10 @@ function guessResult(ctx: Ctx, ev: Extract<EngineEvent, { type: "guess_result" }
 	const round = room.round;
 	entry.latencies.push(j.latencyMs);
 	const cost = j.costUsd ?? j.tokens * JEV_USD_PER_TOKEN;
+	if (room.judge !== "mock") {
+		const day = utcDay(ctx.now);
+		ctx.state.judgeSpend = { day, usd: judgeSpentToday(ctx.state, ctx.now) + cost };
+	}
 	for (const spend of [room.stats, room.stats.round]) {
 		spend.calls++;
 		spend.totalTokens += j.tokens;
@@ -596,6 +636,15 @@ function startRound(ctx: Ctx, connId: string) {
 		return ctx.error(connId, "bad_state", "a round is already running or the game is over");
 	if (room.roundsPlayed >= room.totalRounds) return ctx.error(connId, "bad_state", "game is over");
 	if (!room.players.some((p) => p.connected)) return ctx.error(connId, "bad_state", "no players connected");
+	// Judge budget spent: a Game already under way finishes, a new one waits for the next UTC day (ADR-0008).
+	const limit = ctx.state.judgeDailyUsd;
+	if (
+		room.roundsPlayed === 0 &&
+		room.judge !== "mock" &&
+		limit !== null &&
+		judgeSpentToday(ctx.state, ctx.now) >= limit
+	)
+		return ctx.error(connId, "santa_asleep", "the Judge budget for today is spent");
 	const entry = ctx.edit(code);
 	if (!entry) return;
 	const wordId = pickWord(ctx, entry);

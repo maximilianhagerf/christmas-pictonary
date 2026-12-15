@@ -5,6 +5,8 @@
  * `screen:<code>` = the room's Screen only (binary snapshot frames).
  * The latest Snapshot per Player of the current round is kept so a reconnecting Screen gets every drawing back
  * and a reconnecting Player gets their canvas back. `ping` is answered with `pong` here (no engine step).
+ * Abuse guards: the websocket only opens from our own origin (or `allowedOrigins`), one IP may create
+ * `roomsPerIpPerHour` Rooms, and pages carry security headers. `/health` reports counts, never codes or names.
  */
 import { join } from "node:path";
 import {
@@ -17,12 +19,12 @@ import {
 	WS_PATH,
 } from "@xmas/shared";
 import type { Server, ServerWebSocket } from "bun";
-import { type EngineEvent, type EngineState, initialState, step } from "./engine";
+import { type EngineEvent, type EngineState, initialState, judgeSpentToday, roomCounts, step } from "./engine";
 import type { JevClient, JudgeKind } from "./jev";
 import { GuessScheduler, type SchedulerOptions } from "./scheduler";
 
-/** Per-socket data. `room` is set once the socket created or joined a room. */
-type ConnData = { connId: string; room: string | null };
+/** Per-socket data. `room` is set once the socket created or joined a room; `ip`: the client's address. */
+type ConnData = { connId: string; room: string | null; ip: string };
 
 export interface AppOptions {
 	/** Port; 0 = random (tests). */
@@ -38,6 +40,55 @@ export interface AppOptions {
 	countdownMs?: number;
 	/** Passed to the scheduler (timeouts, logging). */
 	scheduler?: Partial<Pick<SchedulerOptions, "log" | "timeoutMs" | "backoffMs" | "timers">>;
+	/** Most Rooms alive at once. Default: no limit. */
+	maxRooms?: number;
+	/** Judge budget, USD per UTC day (ADR-0008). Default: no limit. */
+	judgeDailyUsd?: number | null;
+	/** Rooms one IP may create per hour. Default: no limit. */
+	roomsPerIpPerHour?: number;
+	/** Origins besides our own that may open the websocket (e.g. `https://example.com`). */
+	allowedOrigins?: readonly string[];
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Headers on every page and file. `blob:` images are drawings; the QR scanner runs in a `blob:` worker;
+ * `frame-ancestors 'none'` stops other sites framing the game; the camera is for the QR scan only. No `unsafe-eval`:
+ * arktype probes `Function()`, gets refused (one console error) and validates without compiling, as designed.
+ */
+const SECURITY_HEADERS: Record<string, string> = {
+	"content-security-policy": [
+		"default-src 'self'",
+		"img-src 'self' blob: data:",
+		"media-src 'self' blob:",
+		"connect-src 'self' ws: wss:",
+		"worker-src 'self' blob:",
+		"style-src 'self' 'unsafe-inline'",
+		"frame-ancestors 'none'",
+		"base-uri 'self'",
+		"form-action 'self'",
+	].join("; "),
+	"x-content-type-options": "nosniff",
+	"referrer-policy": "no-referrer",
+	"permissions-policy": "camera=(self), microphone=(), geolocation=(), payment=(), usb=()",
+};
+
+/** The client's IP: Cloudflare's `CF-Connecting-IP` when we sit behind it, else the socket's address. */
+function clientIp(req: Request, srv: Server<ConnData>): string {
+	return req.headers.get("cf-connecting-ip") ?? srv.requestIP(req)?.address ?? "unknown";
+}
+
+/** A websocket may open from our own origin (same host as the request), an allowed one, or no browser at all. */
+function originAllowed(req: Request, allowed: readonly string[]): boolean {
+	const origin = req.headers.get("origin");
+	if (!origin) return true; // not a browser; any script can fake Origin anyway, the other limits cover it
+	if (allowed.includes(origin)) return true;
+	try {
+		return new URL(origin).host === req.headers.get("host");
+	} catch {
+		return false;
+	}
 }
 
 const PLACEHOLDER = `<!doctype html><html><head><meta charset="utf-8"><title>Pic-ho-ho-nary</title></head>
@@ -50,7 +101,26 @@ const screenTopic = (code: string) => `screen:${code}`;
 /** Start the server. Returns the Bun server plus `stop()` that also clears the tick interval. */
 export function startServer(opts: AppOptions) {
 	const dist = opts.distDir ?? join(import.meta.dir, "../../client/dist");
-	let state: EngineState = initialState({ countdownMs: opts.countdownMs });
+	let state: EngineState = initialState({
+		countdownMs: opts.countdownMs,
+		maxRooms: opts.maxRooms,
+		judgeDailyUsd: opts.judgeDailyUsd,
+	});
+	/** IP → times it created a Room in the last hour. */
+	const roomsByIp = new Map<string, number[]>();
+
+	/** Record a Room creation for `ip`; false if it is over `roomsPerIpPerHour`. */
+	function mayCreateRoom(ip: string, now: number): boolean {
+		const limit = opts.roomsPerIpPerHour;
+		if (limit === undefined) return true;
+		const recent = (roomsByIp.get(ip) ?? []).filter((t) => now - t < HOUR_MS);
+		if (recent.length >= limit) {
+			roomsByIp.set(ip, recent);
+			return false;
+		}
+		roomsByIp.set(ip, [...recent, now]);
+		return true;
+	}
 	const sockets = new Map<string, ServerWebSocket<ConnData>>();
 	let connSeq = 0;
 	/** Room code → latest Snapshot per playerId for one Round (`roundKey`: Game and Round, so Play again starts clean). */
@@ -117,6 +187,8 @@ export function startServer(opts: AppOptions) {
 		const connId = ws.data.connId;
 		switch (msg.type) {
 			case "create_room":
+				if (!mayCreateRoom(ws.data.ip, Date.now()))
+					return sendTo(ws, { type: "error", code: "rate_limited", message: "too many new rooms, try later" });
 				return dispatch({ type: "create_room", connId, judge: opts.judge });
 			case "lookup_room":
 				return dispatch({ type: "lookup_room", connId, code: msg.code });
@@ -176,10 +248,22 @@ export function startServer(opts: AppOptions) {
 	async function serveStatic(pathname: string): Promise<Response> {
 		const safe = pathname.replace(/\.\.+/g, "");
 		const file = Bun.file(join(dist, safe === "/" ? "index.html" : safe));
-		if (safe !== "/" && (await file.exists())) return new Response(file);
+		if (safe !== "/" && (await file.exists())) return new Response(file, { headers: SECURITY_HEADERS });
 		const index = Bun.file(join(dist, "index.html")); // SPA fallback
-		if (await index.exists()) return new Response(index);
-		return new Response(PLACEHOLDER, { headers: { "content-type": "text/html; charset=utf-8" } });
+		if (await index.exists()) return new Response(index, { headers: SECURITY_HEADERS });
+		return new Response(PLACEHOLDER, {
+			headers: { ...SECURITY_HEADERS, "content-type": "text/html; charset=utf-8" },
+		});
+	}
+
+	/** Counts only (no codes, names or IPs): safe to be public. */
+	function health(): Response {
+		const now = Date.now();
+		return Response.json({
+			ok: true,
+			...roomCounts(state),
+			judgeSpentTodayUsd: Math.round(judgeSpentToday(state, now) * 10_000) / 10_000,
+		});
 	}
 
 	const server: Server<ConnData> = Bun.serve<ConnData>({
@@ -187,10 +271,12 @@ export function startServer(opts: AppOptions) {
 		fetch(req, srv) {
 			const url = new URL(req.url);
 			if (url.pathname === WS_PATH) {
-				if (srv.upgrade(req, { data: { connId: `c${++connSeq}`, room: null } })) return;
+				if (!originAllowed(req, opts.allowedOrigins ?? [])) return new Response("Forbidden", { status: 403 });
+				const data = { connId: `c${++connSeq}`, room: null, ip: clientIp(req, srv) };
+				if (srv.upgrade(req, { data })) return;
 				return new Response("Upgrade failed", { status: 400 });
 			}
-			if (url.pathname === "/health") return new Response("ok");
+			if (url.pathname === "/health") return health();
 			return serveStatic(url.pathname);
 		},
 		websocket: {

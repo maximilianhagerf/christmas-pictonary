@@ -64,6 +64,10 @@ export const es: Messages = {
 		nameTaken: "Alguien en esta sala ya tiene ese nombre. Elige otro.",
 		sessionExpired: "Ese juego terminó. Únete con un código de sala.",
 		generic: "Algo salió mal. Inténtalo de nuevo.",
+		santaAsleep:
+			"Papá Noel está durmiendo: ya adivinó suficientes dibujos por hoy. Mañana puede empezar un juego nuevo.",
+		serverBusy: "Papá Noel tiene demasiadas fiestas ahora. Inténtalo de nuevo en unos minutos.",
+		rateLimited: "Demasiadas salas nuevas desde esta red. Inténtalo de nuevo en una hora.",
 	},
 	scan: {
 		label: "Escanea el código QR para unirte",

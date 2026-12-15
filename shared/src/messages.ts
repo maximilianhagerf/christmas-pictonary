@@ -33,7 +33,7 @@ export type ClientMessage = typeof ClientMessageSchema.infer;
 // ---------- server → client ----------
 
 export const ErrorCodeSchema = type(
-	"'room_not_found' | 'room_full' | 'avatar_taken' | 'invalid_message' | 'not_host' | 'bad_state' | 'session_expired' | 'name_taken'",
+	"'room_not_found' | 'room_full' | 'avatar_taken' | 'invalid_message' | 'not_host' | 'bad_state' | 'session_expired' | 'name_taken' | 'santa_asleep' | 'server_busy' | 'rate_limited'",
 );
 export type ErrorCode = typeof ErrorCodeSchema.infer;
 

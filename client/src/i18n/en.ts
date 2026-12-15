@@ -64,6 +64,9 @@ export const en = {
 		nameTaken: "Someone in this room already has that name. Pick another one.",
 		sessionExpired: "That game is over. Join with a room code.",
 		generic: "Something went wrong. Try again.",
+		santaAsleep: "Santa is sleeping: he has guessed enough drawings for today. A new game can start tomorrow.",
+		serverBusy: "Santa has too many parties right now. Try again in a few minutes.",
+		rateLimited: "Too many new rooms from this network. Try again in an hour.",
 	},
 	scan: {
 		label: "Scan the join QR code",

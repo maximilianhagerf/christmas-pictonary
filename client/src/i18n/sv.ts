@@ -61,6 +61,9 @@ export const sv: Messages = {
 		nameTaken: "Någon i rummet heter redan så. Välj ett annat namn.",
 		sessionExpired: "Det spelet är slut. Gå med med en rumskod.",
 		generic: "Något gick fel. Försök igen.",
+		santaAsleep: "Tomten sover: han har gissat nog med teckningar för i dag. Ett nytt spel kan starta i morgon.",
+		serverBusy: "Tomten har för många fester just nu. Försök igen om några minuter.",
+		rateLimited: "För många nya rum från det här nätverket. Försök igen om en timme.",
 	},
 	scan: {
 		label: "Skanna QR-koden för att gå med",
