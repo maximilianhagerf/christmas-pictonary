@@ -25,7 +25,6 @@ Dokploy Application settings:
 - Limits: `JUDGE_DAILY_USD` (default 1; Judge budget per UTC day, ADR-0008), `MAX_ROOMS` (100), `ROOMS_PER_IP_PER_HOUR` (10), `ALLOWED_ORIGINS` (extra origins for `/ws`; our own always works).
 - Health: `GET /health` → `{"ok":true,"rooms":…,"gamesInProgress":…,"judgeSpentTodayUsd":…}` (counts only, public). Point an uptime monitor at it.
 - Cloudflare: turn on HSTS (SSL/TLS → Edge Certificates). The app sends CSP and the other security headers itself.
-
 - Logs: every Jev call is logged as `{"jev":{room,playerId,status,latencyMs,tokens}}`.
 
 **Before every deploy** (a deploy ends every running game, ADR-0001): `curl -s https://<domain>/health` and wait until `gamesInProgress` is 0.
