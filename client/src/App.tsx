@@ -32,7 +32,9 @@ export function Landing() {
 						/>
 						<h1 className="title text-6xl sm:text-7xl lg:text-8xl max-w-none">
 							Christmas Pictionary
-							<span className="block mt-2 text-3xl sm:text-4xl lg:text-5xl text-accent-2 [-webkit-text-stroke:0.14em_var(--color-paper)] [paint-order:stroke_fill]">against Santa</span>
+							<span className="block mt-2 text-3xl sm:text-4xl lg:text-5xl text-accent-2 [-webkit-text-stroke:0.14em_var(--color-paper)] [paint-order:stroke_fill]">
+								against Santa
+							</span>
 						</h1>
 						<div className="flex flex-col items-stretch gap-5 w-full max-w-sm mx-auto">
 							<Button variant="primary" size="lg" onClick={() => navigate("/join")}>
