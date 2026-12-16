@@ -39,7 +39,7 @@ test("home page: default text, absolute URLs on the request's origin", async () 
 	const port = app();
 	const html = await page(port, "/");
 	expect(meta(html, "og:title")).toBe(DEFAULT_TITLE);
-	expect(meta(html, "og:image")).toBe(`http://localhost:${port}/og.png`);
+	expect(meta(html, "og:image")).toBe(`http://localhost:${port}/og.jpg`);
 	expect(meta(html, "og:url")).toBe(`http://localhost:${port}/`);
 });
 
@@ -63,9 +63,9 @@ test("anything but a 4-letter code keeps the default text", async () => {
 
 test("PUBLIC_ORIGIN wins; behind a proxy, X-Forwarded-Proto sets https", async () => {
 	let port = app("https://xmas.hagerf.se/");
-	expect(meta(await page(port, "/join/WXYZ"), "og:image")).toBe("https://xmas.hagerf.se/og.png");
+	expect(meta(await page(port, "/join/WXYZ"), "og:image")).toBe("https://xmas.hagerf.se/og.jpg");
 	stop?.();
 	port = app();
 	const proxied = await page(port, "/", { host: "tunnel.example.com", "x-forwarded-proto": "https" });
-	expect(meta(proxied, "og:image")).toBe("https://tunnel.example.com/og.png");
+	expect(meta(proxied, "og:image")).toBe("https://tunnel.example.com/og.jpg");
 });
