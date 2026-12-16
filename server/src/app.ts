@@ -6,7 +6,7 @@
  * The latest Snapshot per Player of the current round is kept so a reconnecting Screen gets every drawing back
  * and a reconnecting Player gets their canvas back. `ping` is answered with `pong` here (no engine step).
  * Abuse guards: the websocket only opens from our own origin (or `allowedOrigins`), one IP may create
- * `roomsPerIpPerHour` Rooms, and pages carry security headers. `/health` reports counts, never codes or names.
+ * `roomsPerIpPerHour` Rooms, and pages carry security headers. `index.html` gets link-preview tags per path (`meta.ts`). `/health` reports counts, never codes or names.
  */
 import { join } from "node:path";
 import {
@@ -21,6 +21,7 @@ import {
 import type { Server, ServerWebSocket } from "bun";
 import { type EngineEvent, type EngineState, initialState, judgeSpentToday, roomCounts, step } from "./engine";
 import type { JevClient, JudgeKind } from "./jev";
+import { requestOrigin, withPreviewTags } from "./meta";
 import { GuessScheduler, type SchedulerOptions } from "./scheduler";
 
 /** Per-socket data. `room` is set once the socket created or joined a room; `ip`: the client's address. */
@@ -48,6 +49,8 @@ export interface AppOptions {
 	roomsPerIpPerHour?: number;
 	/** Origins besides our own that may open the websocket (e.g. `https://example.com`). */
 	allowedOrigins?: readonly string[];
+	/** Origin for link-preview URLs (e.g. `https://xmas.hagerf.se`). Default: the request's own. */
+	publicOrigin?: string;
 }
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -245,12 +248,23 @@ export function startServer(opts: AppOptions) {
 		scheduler.submit(code, role.playerId, jpeg, room.round.number);
 	}
 
-	async function serveStatic(pathname: string): Promise<Response> {
+	/** Built `index.html`, read once (null until it exists). */
+	let indexHtml: string | null = null;
+
+	async function serveStatic(req: Request, pathname: string): Promise<Response> {
 		const safe = pathname.replace(/\.\.+/g, "");
 		const file = Bun.file(join(dist, safe === "/" ? "index.html" : safe));
-		if (safe !== "/" && (await file.exists())) return new Response(file, { headers: SECURITY_HEADERS });
-		const index = Bun.file(join(dist, "index.html")); // SPA fallback
-		if (await index.exists()) return new Response(index, { headers: SECURITY_HEADERS });
+		if (safe !== "/" && safe !== "/index.html" && (await file.exists()))
+			return new Response(file, { headers: SECURITY_HEADERS });
+		// SPA fallback, with link-preview tags for this path (meta.ts)
+		if (indexHtml === null) {
+			const index = Bun.file(join(dist, "index.html"));
+			if (await index.exists()) indexHtml = await index.text();
+		}
+		if (indexHtml !== null)
+			return new Response(withPreviewTags(indexHtml, safe, requestOrigin(req, opts.publicOrigin)), {
+				headers: { ...SECURITY_HEADERS, "content-type": "text/html; charset=utf-8" },
+			});
 		return new Response(PLACEHOLDER, {
 			headers: { ...SECURITY_HEADERS, "content-type": "text/html; charset=utf-8" },
 		});
@@ -277,7 +291,7 @@ export function startServer(opts: AppOptions) {
 				return new Response("Upgrade failed", { status: 400 });
 			}
 			if (url.pathname === "/health") return health();
-			return serveStatic(url.pathname);
+			return serveStatic(req, url.pathname);
 		},
 		websocket: {
 			maxPayloadLength: MAX_SNAPSHOT_BYTES + 1024,

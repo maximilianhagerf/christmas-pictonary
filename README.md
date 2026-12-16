@@ -15,7 +15,7 @@ See `CLAUDE.md` for layout and conventions.
 
 ## Deploy (Dokploy)
 
-Runs as one Docker container on our Dokploy (Hetzner), built from `Dockerfile`. Exactly 1 replica: room state lives in memory (ADR-0001). The API key is a Dokploy env var and never reaches the browser. A redeploy ends every running game: don't redeploy mid-party.
+Live at **https://xmas.hagerf.se**. Runs as one Docker container on our Dokploy (Hetzner), built from `Dockerfile`. Exactly 1 replica: room state lives in memory (ADR-0001). The API key is a Dokploy env var and never reaches the browser. A redeploy ends every running game: don't redeploy mid-party.
 
 Dokploy Application settings:
 
@@ -23,6 +23,7 @@ Dokploy Application settings:
 - Environment: `TYPESAFE_API_KEY=...` and `JUDGE=jev-direct` (or `OPENROUTER_API_KEY=...` for Jev via OpenRouter). Mock mode (Jev down, disclose it): `JEV_MOCK=1`.
 - Domain: HTTPS on, container port **8080**. Traefik passes the `/ws` websocket through as is.
 - Limits: `JUDGE_DAILY_USD` (default 1; Judge budget per UTC day, ADR-0008), `MAX_ROOMS` (100), `ROOMS_PER_IP_PER_HOUR` (10), `ALLOWED_ORIGINS` (extra origins for `/ws`; our own always works).
+- Link previews: `PUBLIC_ORIGIN=https://xmas.hagerf.se` (else each request's own origin). The server fills `index.html`'s `og:*`/`twitter:*` tags per path: Join links (`/join/ABCD`) get "Join room ABCD" text; the image is `client/public/og.png` (1200×630, keep it under 300 KB for WhatsApp). Check with [opengraph.xyz](https://www.opengraph.xyz/) (works on a tunnel URL before deploying); refresh a stale card with Facebook's Sharing Debugger or LinkedIn's Post Inspector, or add `?v=2` for WhatsApp/iMessage.
 - Health: `GET /health` → `{"ok":true,"rooms":…,"gamesInProgress":…,"judgeSpentTodayUsd":…}` (counts only, public). Point an uptime monitor at it.
 - Cloudflare: turn on HSTS (SSL/TLS → Edge Certificates). The app sends CSP and the other security headers itself.
 - Logs: every Jev call is logged as `{"jev":{room,playerId,status,latencyMs,tokens}}`.
