@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { Avatar } from "../components/Avatar";
 import { AvatarPicker } from "../components/AvatarPicker";
 import { ConnectionOverlay, clearSession, readSession, type Session, saveSession } from "../components/Connection";
+import { InviteButton } from "../components/Invite";
 import { QrIcon } from "../components/JoinQr";
 import { LanguageButton, LanguagePage } from "../components/LanguagePicker";
 import { medalBackground, PlayerStage } from "../components/PlayerStage";
@@ -386,7 +387,8 @@ export function JoinedView({
 				<p className="font-bold text-2xl truncate flex-1">{me?.name ?? fallbackName}</p>
 				{me && <span className="caps text-xl tabular-nums">{t("join.pts", { n: me.score })}</span>}
 				<span className="text-sm text-muted">{code}</span>
-				{/* No Language switch during a Round: a mis-tap there costs drawing time. */}
+				{/* No Invite or Language switch during a Round: a mis-tap there costs drawing time. */}
+				{room?.phase !== "round" && code && <InviteButton code={code} className="text-base" />}
 				{room?.phase !== "round" && <LanguageButton device="phone" className="text-base" />}
 			</header>
 			<OutageBanner show={!!room?.outage && room.phase === "round"} className={`${col} text-base py-2`} />

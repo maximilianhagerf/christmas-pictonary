@@ -99,6 +99,14 @@ export const en = {
 		showPicture: "Show the picture bigger",
 		picture: "Picture of the word",
 	},
+	invite: {
+		open: "Invite someone",
+		title: "Invite",
+		hint: "Can't see the big screen? Scan this, or send the link.",
+		code: "Room code",
+		share: "Share link",
+		shareTitle: "Join room {code} · Pic-ho-ho-nary",
+	},
 	guess: {
 		watching: "Watching…",
 		santaWatching: "Santa is watching…",

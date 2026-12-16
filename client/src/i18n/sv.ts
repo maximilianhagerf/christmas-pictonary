@@ -96,6 +96,14 @@ export const sv: Messages = {
 		showPicture: "Visa bilden större",
 		picture: "Bild på ordet",
 	},
+	invite: {
+		open: "Bjud in någon",
+		title: "Bjud in",
+		hint: "Ser du inte storskärmen? Skanna här, eller skicka länken.",
+		code: "Rumskod",
+		share: "Dela länken",
+		shareTitle: "Gå med i rum {code} · Pic-ho-ho-nary",
+	},
 	guess: {
 		watching: "Tittar…",
 		santaWatching: "Tomten tittar…",

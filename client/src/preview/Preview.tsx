@@ -8,6 +8,7 @@ import { LANGUAGES, type Language } from "@xmas/shared";
 import { useEffect, useState } from "react";
 import { Landing } from "../App";
 import type { GalleryItem } from "../components/HostPanels";
+import { InviteButton } from "../components/Invite";
 import { LanguagePage } from "../components/LanguagePicker";
 import { asLanguage, LANGUAGE_NAMES, showLanguage } from "../i18n";
 import { JoinedView, JoinFormView } from "../views/Join";
@@ -55,6 +56,7 @@ const FRAMES: readonly FrameDef[] = [
 	{ id: "p-code", label: "Room code", device: "phone" },
 	{ id: "p-name", label: "Name + Avatar", device: "phone" },
 	{ id: "p-lobby", label: "Lobby", device: "phone" },
+	{ id: "p-invite", label: "Invite", device: "phone" },
 	{ id: "p-round-countdown", label: "Countdown", device: "phone" },
 	{ id: "p-round", label: "Drawing", device: "phone" },
 	{ id: "p-round-naughty", label: "Naughty flash", device: "phone" },
@@ -255,6 +257,7 @@ export function PreviewFrame() {
 	if (id === "landing") return <Landing />;
 	if (id === "p-language") return <LanguagePage suggested={lang} onPick={noop} />;
 	if (id === "p-privacy") return <PrivacyPage />;
+	if (id === "p-invite") return <InviteButton code={CODE} initialOpen />;
 	// The gallery modal opens on mount, so wait for its drawings.
 	if (galleryFrame && !gallery) return null;
 	if (!phone)

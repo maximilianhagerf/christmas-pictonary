@@ -100,6 +100,14 @@ export const es: Messages = {
 		showPicture: "Ver la imagen más grande",
 		picture: "Imagen de la palabra",
 	},
+	invite: {
+		open: "Invitar a alguien",
+		title: "Invitar",
+		hint: "¿No ves la pantalla grande? Escanea esto o envía el enlace.",
+		code: "Código de sala",
+		share: "Compartir enlace",
+		shareTitle: "Únete a la sala {code} · Pic-ho-ho-nary",
+	},
 	guess: {
 		watching: "Mirando…",
 		santaWatching: "Papá Noel está mirando…",

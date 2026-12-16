@@ -24,6 +24,14 @@ _Avoid_: rejoin (that is a new Player joining)
 A 4-letter code with one Screen and up to 10 Players; lives across any number of Games.
 _Avoid_: lobby
 
+**Join link**:
+The web address that opens the join form with a Room's code filled in; the join QR encodes it. Shared in a chat, it shows a preview card that names the Room.
+_Avoid_: invite link, room URL
+
+**Invite**:
+A Player showing the join QR on their phone, or sending the Join link through the phone's share sheet, so someone who can't see the Screen can join.
+_Avoid_: share (as the feature name)
+
 **Game**:
 One run of 5 Rounds inside a Room, ending in final standings. Scores start at 0 each Game.
 _Avoid_: match
