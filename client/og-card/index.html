@@ -1,0 +1,110 @@
+<!doctype html>
+<!--
+	Share card (client/public/og.jpg, 1200×630) source. Dev only: Vite serves it at http://localhost:5173/og-card/,
+	the production build leaves it out.
+
+	base.png is the generated art; its own text is painted over with the background green, then the title and
+	subtitle are drawn in the game's fonts (gold title, snow-white subtitle, no outline). To change the wording or
+	layout, edit TEXT / LAYOUT below, open the page, click "Download og.jpg" and save it over client/public/og.jpg.
+	Keep it under 300 KB (WhatsApp) and keep the title left of Santa's hat (it starts at x ≈ 680).
+-->
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<title>Share card</title>
+		<style>
+			body {
+				margin: 0;
+				background: #444;
+				font-family: system-ui, sans-serif;
+				color: #fff;
+			}
+			canvas {
+				display: block;
+				width: 1200px;
+				height: 630px;
+			}
+			p {
+				margin: 12px;
+			}
+			a {
+				color: #f2cf2a;
+			}
+		</style>
+	</head>
+	<body>
+		<canvas id="card" width="1200" height="630"></canvas>
+		<p id="out">Rendering…</p>
+		<script type="module">
+			import "@fontsource/mountains-of-christmas/700.css";
+			import "@fontsource/emilys-candy/400.css";
+
+			const TEXT = { title: "Pic-ho-ho-nary", subtitle: "Can Santa guess your drawing?" };
+			/** Baselines and sizes in card pixels. The subtitle sits low enough to clear the title's descenders (y). */
+			const LAYOUT = { x: 60, titleY: 140, titleSize: 102, subtitleY: 224, subtitleSize: 42 };
+			const JPEG_QUALITY = 0.88;
+
+			const TITLE_FONT = `700 ${LAYOUT.titleSize}px "Mountains of Christmas"`;
+			const SUBTITLE_FONT = `${LAYOUT.subtitleSize}px "Emilys Candy"`;
+			await Promise.all([document.fonts.load(TITLE_FONT), document.fonts.load(SUBTITLE_FONT)]);
+			const img = new Image();
+			img.src = new URL("./base.png", import.meta.url).href;
+			await img.decode();
+
+			const canvas = document.getElementById("card");
+			const c = canvas.getContext("2d");
+			c.drawImage(img, 0, 0);
+
+			// Background colour: per-channel median of a clear patch of the base.
+			const patch = c.getImageData(120, 220, 120, 60).data;
+			const median = (ch) => {
+				const v = [];
+				for (let i = ch; i < patch.length; i += 4) v.push(patch[i]);
+				return v.sort((a, b) => a - b)[v.length >> 1];
+			};
+			const bg = [median(0), median(1), median(2)];
+			c.fillStyle = `rgb(${bg.join(",")})`;
+
+			// Paint over the base's own text, then the bits of its "y" next to Santa's pom-pom (pixel by pixel there,
+			// so the hat's outline stays).
+			c.fillRect(282, 88, 398, 142);
+			c.fillRect(676, 110, 26, 42);
+			c.fillRect(676, 148, 7, 18);
+			const near = c.getImageData(670, 140, 30, 40);
+			const p = near.data;
+			const isGreen = (i) => p[i + 1] > 60 && p[i + 1] > p[i] + 20;
+			const paint = (i) => {
+				p[i] = bg[0];
+				p[i + 1] = bg[1];
+				p[i + 2] = bg[2];
+			};
+			for (let i = 0; i < p.length; i += 4) if (p[i] > 140 && p[i + 1] > 110 && p[i + 2] < 120) paint(i); // yellow
+			for (let y = 0; y < 28; y++) {
+				const right = y < 16 ? 24 : y < 22 ? 20 : 18;
+				for (let x = y < 16 ? 6 : 10; x < right; x++) {
+					const i = (y * 30 + x) * 4;
+					if (!isGreen(i)) paint(i);
+				}
+			}
+			c.putImageData(near, 670, 140);
+
+			// Text, thickened with a thin stroke in its own colour (the game's Emilys Candy does the same), no outline.
+			c.lineJoin = "round";
+			const draw = (text, font, colour, x, y, thicken) => {
+				c.font = font;
+				c.fillStyle = c.strokeStyle = colour;
+				c.lineWidth = thicken;
+				c.strokeText(text, x, y);
+				c.fillText(text, x, y);
+			};
+			draw(TEXT.title, TITLE_FONT, "#f2cf2a", LAYOUT.x, LAYOUT.titleY, 2);
+			draw(TEXT.subtitle, SUBTITLE_FONT, "#f7f5ee", LAYOUT.x + 4, LAYOUT.subtitleY, 1.2);
+
+			const url = canvas.toDataURL("image/jpeg", JPEG_QUALITY);
+			const link = Object.assign(document.createElement("a"), { href: url, download: "og.jpg", id: "download" });
+			link.textContent = "Download og.jpg";
+			document.getElementById("out").replaceChildren(link, ` ${Math.round((url.length * 3) / 4 / 1024)} KB`);
+			document.title = "Share card ready";
+		</script>
+	</body>
+</html>
