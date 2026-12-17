@@ -52,8 +52,16 @@ The Christmas thing every Player must draw in a Round, picked at random from the
 _Avoid_: prompt, target
 
 **Word picture**:
-The example picture of a Word, shown on each phone during a Round and on the Screen's results, so Players who can't read know what to draw. The same picture for every language.
+The example picture of a Word, shown on each phone during a Round and on the Screen's results, so Players who can't read know what to draw. The same picture for every language. The Word picture is the spec: the Judge is told to look for what it shows, so a drawing that is recognisable but different (a church bell for the jingle-bell picture) may not win.
 _Avoid_: prompt image, hint, reference
+
+**Judge description**:
+The English text that tells the Judge what a Word looks like, written to match its Word picture and to set it apart from similar Words. Players never see it.
+_Avoid_: hint, prompt
+
+**Doodle set**:
+Test drawings made on a phone for chosen Words, run through the Judge to check that Judge descriptions and Word pictures work before they ship.
+_Avoid_: sketch images
 
 **Language**:
 The language a phone shows its words and text in (English, Swedish or Latin American Spanish), chosen by each Player on their own phone; the Screen has its own, English unless the host changes it. Santa and the Judge are not affected.

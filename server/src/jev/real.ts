@@ -11,7 +11,7 @@ export const DEFAULT_JEV_MODEL = "jev-latest";
 /** Default model when `JEV_MODEL` is unset, via OpenRouter. Pinned so scoring can't change silently. */
 export const DEFAULT_OPENROUTER_JEV_MODEL = "typesafe/jev-1.14";
 /** Optional state hint describing what kind of image Jev is looking at. */
-export const SKETCH_HINT = "a quick hand-drawn sketch, coloured lines on white";
+export const SKETCH_HINT = "a quick hand-drawn sketch in one dark ink on white, drawn on a phone in under a minute";
 
 export interface RealJevOptions extends HttpJudgeOptions {
 	/** Add {@link SKETCH_HINT} to the state. Default off. */

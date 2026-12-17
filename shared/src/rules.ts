@@ -5,7 +5,11 @@ export const COUNTDOWN_MS = 3_000;
 export const TOTAL_ROUNDS = 5;
 /** How long the round-end moment (winner / "Jev wins") shows before results. */
 export const ROUND_END_MS = 5_000;
-/** Correct Word must be Jev's top pick with at least this probability to win. */
+/**
+ * Correct Word must be Jev's top pick with at least this probability to win. Kept high on purpose: Jev recognises
+ * many Words almost at once, and a lower bar makes Santa too easy to beat. Fix hard Words with their picture and Judge
+ * description, or drop them, rather than lowering this.
+ */
 export const WIN_PROBABILITY = 0.7;
 /**
  * `textProbability` at or above this marks a judgement as "text seen". Such a judgement never counts

@@ -7,3 +7,5 @@ sketch-test/images/
 *.log
 .DS_Store
 .playwright-cli/
+sketch-test/new-words/
+sketch-test/results/

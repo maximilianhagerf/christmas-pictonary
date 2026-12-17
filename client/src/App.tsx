@@ -14,6 +14,10 @@ const PreviewPage = import.meta.env.DEV
 const PreviewFrame = import.meta.env.DEV
 	? lazy(() => import("./preview/Preview").then((m) => ({ default: m.PreviewFrame })))
 	: null;
+/** Dev-only Doodle set page (`/doodle`), never emitted in the build. */
+const DoodlePage = import.meta.env.DEV
+	? lazy(() => import("./doodle/Doodle").then((m) => ({ default: m.DoodlePage })))
+	: null;
 
 /**
  * Landing: Join (Player, on a phone) or Create (Screen, on the projector laptop). One full-screen pine band, no
@@ -66,7 +70,7 @@ export function Landing() {
 	);
 }
 
-/** Root: picks the view from the URL (`/`, `/screen`, `/join`, `/join/<CODE>`, `/privacy`, dev: `/preview`). */
+/** Root: picks the view from the URL (`/`, `/screen`, `/join`, `/join/<CODE>`, `/privacy`, dev: `/preview`, `/doodle`). */
 export function App() {
 	const route = useRoute();
 	// The Screen and a phone keep their own Language: switch when the route moves between them (the preview sets its own).
@@ -85,6 +89,12 @@ export function App() {
 		return (
 			<Suspense>
 				<PreviewFrame />
+			</Suspense>
+		);
+	if (route.name === "doodle" && DoodlePage)
+		return (
+			<Suspense>
+				<DoodlePage />
 			</Suspense>
 		);
 	if (route.name === "screen") return <Screen />;
