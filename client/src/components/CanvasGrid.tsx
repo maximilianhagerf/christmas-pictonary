@@ -1,6 +1,6 @@
 /**
  * Screen-side live drawing grid.
- * - `useSnapshots`: keeps the latest snapshot per Player as an object URL (revokes old ones).
+ * - `useSnapshots`: keeps the latest snapshot per Player as an object URL (revokes old ones) plus its JPEG Blob.
  * - `bestGrid`: columns/rows that make square tiles as big as possible in the available box.
  * - `CanvasGrid`: every Player's latest drawing at once, no scrolling; name + Santa's guess overlaid on the tile.
  */
@@ -10,20 +10,30 @@ import { useTranslation } from "react-i18next";
 import { Avatar } from "./Avatar";
 import { GuessLabel } from "./GuessLabel";
 
-/** Latest snapshot object URL per playerId, a handler for Screen binary frames, and `clear` (new round). */
+/**
+ * Latest snapshot object URL per playerId, a handler for Screen binary frames, and `clear` (new round).
+ * `jpegOf` returns the JPEG Blob behind a Player's current URL: read it directly, never `fetch` the blob: URL
+ * (the production CSP's `connect-src` blocks that).
+ */
 export function useSnapshots(): {
 	snapshots: Record<string, string>;
+	jpegOf: (playerId: string) => Blob | undefined;
 	onBinary: (data: ArrayBuffer) => void;
 	clear: () => void;
 } {
 	const [snapshots, setSnapshots] = useState<Record<string, string>>({});
 	const urls = useRef<Record<string, string>>({});
+	const jpegs = useRef<Record<string, Blob>>({});
+
+	const jpegOf = useCallback((playerId: string) => jpegs.current[playerId], []);
 
 	const onBinary = useCallback((data: ArrayBuffer) => {
 		const frame = decodeSnapshotFrame(data);
 		if (!frame) return;
-		const url = URL.createObjectURL(new Blob([new Uint8Array(frame.jpeg)], { type: "image/jpeg" }));
+		const jpeg = new Blob([new Uint8Array(frame.jpeg)], { type: "image/jpeg" });
+		const url = URL.createObjectURL(jpeg);
 		const old = urls.current[frame.playerId];
+		jpegs.current = { ...jpegs.current, [frame.playerId]: jpeg };
 		urls.current = { ...urls.current, [frame.playerId]: url };
 		setSnapshots(urls.current);
 		if (old) URL.revokeObjectURL(old);
@@ -32,6 +42,7 @@ export function useSnapshots(): {
 	const clear = useCallback(() => {
 		for (const u of Object.values(urls.current)) URL.revokeObjectURL(u);
 		urls.current = {};
+		jpegs.current = {};
 		setSnapshots({});
 	}, []);
 
@@ -42,7 +53,7 @@ export function useSnapshots(): {
 		[],
 	);
 
-	return { snapshots, onBinary, clear };
+	return { snapshots, jpegOf, onBinary, clear };
 }
 
 /**

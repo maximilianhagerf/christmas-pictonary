@@ -67,7 +67,7 @@ export function Screen() {
 	const [code, setCode] = useState<string | null>(null);
 	const [room, setRoom] = useState<Room | null>(null);
 	const [error, setError] = useState<string | null>(null);
-	const { snapshots, onBinary, clear } = useSnapshots();
+	const { snapshots, jpegOf, onBinary, clear } = useSnapshots();
 	const { flashing, flash } = useNaughtyFlash();
 	const roundNumber = useRef<number | null>(null);
 	const wins = useGameWins(room);
@@ -122,23 +122,20 @@ export function Screen() {
 	const result = room?.phase === "results" || room?.phase === "final" ? room.lastResult : null;
 	useEffect(() => {
 		if (!result || !roomCode || !gameNumber) return;
-		for (const [playerId, url] of Object.entries(snapshots)) {
-			fetch(url)
-				.then((r) => r.blob())
-				.then((jpeg) =>
-					saveDrawing({
-						room: roomCode,
-						game: gameNumber,
-						round: result.number,
-						wordId: result.wordId,
-						playerId,
-						winner: result.winnerId === playerId,
-						jpeg,
-					}),
-				)
-				.catch(() => {}); // URL revoked mid-save (new frame): the newer one is saved by the next run
+		for (const playerId of Object.keys(snapshots)) {
+			const jpeg = jpegOf(playerId);
+			if (!jpeg) continue;
+			void saveDrawing({
+				room: roomCode,
+				game: gameNumber,
+				round: result.number,
+				wordId: result.wordId,
+				playerId,
+				winner: result.winnerId === playerId,
+				jpeg,
+			});
 		}
-	}, [result, snapshots, roomCode, gameNumber]);
+	}, [result, snapshots, jpegOf, roomCode, gameNumber]);
 
 	return (
 		<ScreenView
