@@ -9,3 +9,4 @@ sketch-test/images/
 .playwright-cli/
 sketch-test/new-words/
 sketch-test/results/
+sketch-test/retired/
