@@ -41,6 +41,7 @@ const BACKOFF_MS = [500, 1000, 2000, 5000];
  * - Heartbeat: `ping` every `PING_INTERVAL_MS`; no message within `PONG_TIMEOUT_MS` → the socket is treated as dead
  *   (wifi handoffs leave sockets open but silent) and replaced.
  * `onOpen` runs on every (re)open: send `reconnect` there when a session exists.
+ * Every unexpected close is logged (`console.info`: code, reason, clean, ms open) so a reconnect loop shows its cause.
  * Returns `send` (JSON), `sendBinary` (snapshot frames), both no-op while not open, the connection `status`, and
  * `reconnect()` to retry now (the "Reconnect" button).
  */
@@ -108,6 +109,7 @@ export function useGameSocket(handlers: SocketHandlers): {
 			clearTimeout(deadTimer);
 			deadTimer = setTimeout(() => {
 				if (wsRef.current !== ws) return;
+				console.info("ws dead: no reply to ping", { timeoutMs: PONG_TIMEOUT_MS });
 				stopTimers();
 				drop();
 				scheduleRetry();
@@ -124,15 +126,19 @@ export function useGameSocket(handlers: SocketHandlers): {
 			setStatus("connecting");
 			const ws = new WebSocket(wsUrl());
 			ws.binaryType = "arraybuffer";
+			let openedAt: number | null = null;
 			wsRef.current = ws;
 			ws.onopen = () => {
+				openedAt = Date.now();
 				attempt = 0;
 				setStatus("open");
 				pingTimer = setInterval(probe, PING_INTERVAL_MS);
 				handlersRef.current.onOpen?.((msg) => ws.send(JSON.stringify(msg)));
 			};
-			ws.onclose = () => {
+			ws.onclose = (ev) => {
 				if (wsRef.current !== ws) return;
+				const openMs = openedAt === null ? null : Date.now() - openedAt;
+				console.info("ws closed", { code: ev.code, reason: ev.reason, wasClean: ev.wasClean, openMs });
 				stopTimers();
 				wsRef.current = null;
 				scheduleRetry();
